@@ -220,8 +220,11 @@ h3 { font-size: 1rem; letter-spacing: -.02em; font-weight: 585 }
 small { font-size: .8125rem; color: var(--dim) }
 .stats small { display: block; margin-top: 4px; overflow-wrap: anywhere }
 .line { height: 1px; background: var(--line); margin: 16px 0 13px }
-#source,#description,.hint,.helper,#areaValue,label,#notes,#tags input { font-size: .875rem }
-#source { font-weight: 510; color: #f3f5ef; overflow-wrap: anywhere }
+.origin,#description,.hint,.helper,#areaValue,label,#notes,#tags input { font-size: .875rem }
+.origin { display: flex; align-items: baseline; gap: 9px; margin-block: 8px; overflow-wrap: anywhere }
+.origin::before { content: ""; flex: 0 0 12px; height: 3px; border-radius: 1px; background: var(--mint); transform: translateY(-.26em) }
+#refSource::before,.origin.comparison::before { background: var(--amber) }
+#description:empty { display: none }
 #description,.hint { margin-top: 6px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere }
 .helper { margin-top: 14px; gap: 5px }
 .helper button,#hold,#addTag { padding: 4px 0; color: #ffdb96; font-weight: 470 }
@@ -328,6 +331,45 @@ dialog select { padding-right: 28px; margin-bottom: 11px }
 dialog button.item { display: block; border: 1px solid var(--line); border-radius: 10px; white-space: normal }
 dialog small { display: block; font-weight: 400; margin-top: 3px; line-height: 1.45 }
 dialog a { display: block; margin: 10px 0 0; overflow-wrap: anywhere }
+#tour {
+  position: fixed;
+  inset: var(--start) 0 auto;
+  width: min(358px, calc(100vw - 24px));
+  margin: 0 auto;
+  padding: 16px 19px 18px;
+  max-height: calc(100dvh - var(--start) - 16px);
+  border-radius: 16px;
+  box-shadow: 0 12px 48px #07141340;
+}
+#tour::backdrop { background: #05141438; backdrop-filter: none }
+#tour[data-step="2"] { inset: auto 0 185px; max-height: calc(100dvh - 202px) }
+#tour[data-step="3"] { inset: var(--start) var(--edge) auto auto }
+#tour .between { margin: 0 }
+#tourStep { color: var(--amber); font-size: .705rem }
+#tour h2 { font-size: 1.18rem; margin: 6px 0 }
+#tour p { margin: 0 0 12px; font-size: .9rem; line-height: 1.48 }
+#tour p.origin { margin-bottom: 6px; color: var(--paper) }
+#tourCopy { margin-bottom: 17px }
+#tour label { margin: 0; gap: 7px; color: var(--dim); font-size: .815rem }
+#tour input { padding: 0; width: 15px; flex: none }
+#skipTour { padding: 4px; margin: -4px; color: var(--dim) }
+#tourNext { min-width: 70px; padding: 8px 13px }
+#tourBack { padding: 8px 4px }
+body:has(#tour[data-step="1"][open]) #mode,
+body:has(#tour[data-step="2"][open]) #queue,
+body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); outline-offset: 3px }
+@media (max-width: 950px) {
+  #tour[data-step="3"] { inset: var(--start) 0 auto }
+}
+@media (max-width: 365px) {
+  #mode button { font-size: .75rem }
+  #tour { padding-inline: 12px }
+  #tour .row { gap: 4px }
+  #tourNext { min-width: 56px; padding-inline: 8px }
+}
+@media (max-height: 620px) {
+  #tour[data-step] { inset: 0; margin: auto; max-height: 91dvh }
+}
 @media (max-width: 1250px) {
   :root { --side: 268px; --deck: min(584px,calc(100vw - 500px)); --rail: 56% }
   header { top: 21px }
@@ -410,6 +452,7 @@ dialog a { display: block; margin: 10px 0 0; overflow-wrap: anywhere }
 @media (max-width: 385px) {
   #examples { width: 28px; font-size: 0; gap: 0 }
   #mode button { padding-inline: 5px }
+  #mode { max-width: 99vw }
   #filter { width: 86px; padding-right: 18px; background-position: right 3px center }
   #prev { width: 19px }
 }

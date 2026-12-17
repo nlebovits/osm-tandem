@@ -239,6 +239,11 @@ export class ReviewMap {
     }
     const showRef=['swipe','overlay','ref'].includes(this.mode);
     const showDraft=!['ref','photo'].includes(this.mode);
+    for(const [id,side] of [['refLabel','Left'],['draftLabel','Right']]){
+      const label=$(id);
+      const text=(this.mode==='swipe'&&w>620?side+' · ':'')+(label.dataset.name||'');
+      if(label.textContent!==text)label.textContent=text;
+    }
     $('refLabel').hidden=!showRef;
     $('draftLabel').hidden=$('uncLabel').hidden=!showDraft;
     $('approvedLabel').hidden=!showDraft||!Number($('approvedLabel').dataset.count);

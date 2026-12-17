@@ -25,15 +25,15 @@
     <div class="kicker" id="eyebrow"></div>
   </div>
   <nav id="mode" class="surface" aria-label="Map comparison">
-    <button data-view="swipe">Swipe</button>
-    <button data-view="overlay">Overlay</button>
-    <button data-view="draft">Draft</button>
-    <button data-view="ref">Reference</button>
-    <button data-view="photo" id="background">Photo</button>
+    <button data-view="swipe" title="Drag the divider to compare the two sets of outlines">Swipe</button>
+    <button data-view="overlay" title="Show both sets of outlines together">Overlay</button>
+    <button id="refView" data-view="ref">Comparison</button>
+    <button id="draftView" data-view="draft">Draft</button>
+    <button data-view="photo" id="background" title="Hide all outlines">Photo</button>
   </nav>
   <div class="row actions">
     <button id="open" class="badge" title="Open or start a project">Open</button>
-    <button id="save" class="badge" aria-label="Save work" title="Save work to this device">Save<span> work</span></button>
+    <button id="save" class="badge" aria-label="Save work" title="Download a JSON session to resume later with Open">Save<span> work</span></button>
     <button id="export" class="badge">Export</button>
     <button id="fullscreen" class="badge" title="Full screen" aria-label="Full screen">
       <svg viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>
@@ -57,11 +57,12 @@
       </div>
       <div class="stats">
         <div id="referenceStat"><strong id="refCount"></strong><small id="refName">Reference</small></div>
-        <div><strong id="draftCount"></strong><small>Draft outlines</small></div>
+        <div><strong id="draftCount"></strong><small id="draftName">Draft outlines</small></div>
         <div id="uncStat"><strong id="uncCount"></strong><small>Uncertain</small></div>
       </div>
       <div class="line"></div>
-      <div id="source"></div>
+      <p id="refSource" class="origin"></p>
+      <p id="draftSource" class="origin"></p>
       <p id="description"></p>
       <div class="between helper">
         <button id="flagged"></button>
@@ -72,7 +73,7 @@
       <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
       <p id="evidence"></p>
       <div id="decide"><button id="reject">Reject</button><button id="accept" class="primary">Approve</button></div>
-      <div class="between"><small id="status"></small><button id="hold">Return to queue</button></div>
+      <div class="between"><small id="status"></small><button id="hold" title="Keep this roof pending and go back to the map">Return to queue</button></div>
       <div class="line"></div>
       <div class="between"><h3>OSM tags</h3><button id="addTag">+ Tag</button></div>
       <div id="tags"></div>
@@ -137,6 +138,20 @@
 <dialog id="dialog">
   <div class="between"><h2 id="modalTitle"></h2><button aria-label="Close dialog" id="close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button></div>
   <div id="body"></div>
+</dialog>
+<dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourCopy">
+  <div class="between">
+    <span id="tourStep" class="kicker"></span>
+    <button id="skipTour" aria-label="Close tour" title="Close tour"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button>
+  </div>
+  <div aria-live="polite">
+    <h2 id="tourTitle"></h2>
+    <div id="tourCopy"></div>
+  </div>
+  <div class="between">
+    <label><input id="hideTour" type="checkbox">Don’t show again</label>
+    <div class="row"><button id="tourBack">Back</button><button id="tourNext" class="primary" autofocus>Next</button></div>
+  </div>
 </dialog>
 <input hidden id="file" type="file" accept=".json,.geojson">
 <script type="module" src="app.js"></script>

@@ -10,12 +10,15 @@ From the repository root, start a local server. The editor needs no build or API
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [the Rosario comparison](http://127.0.0.1:8000/ui/?example=rosario/337). Drag the divider across a roof. Gold shows a saved OSM layer, green shows the agent draft and dashed edges mark uncertainty. Switch the reference to **First pass** to see what the historical review changed. The displayed aerial photo predates the draft by two years. Adjacent IGN photos provide context in parts of Rosario. Only the active task supplies editable outlines.
+Open [the Rosario comparison](http://127.0.0.1:8000/ui/?example=rosario/337). In **Swipe**, drag the divider across a roof. The gold outlines on the left come from OpenStreetMap. AI agents traced the green draft on the right using 2024 Esri satellite imagery. The IGN aerial photo underneath is from 2022. Switch **OSM snapshot** to **First pass** to see what historical review changed. **Overlay** shows both layers together. Only the draft is editable. Dashed edges mark uncertainty.
 
-Use the gold **Next roof** button or drag the review slider to jump to an outline. Bar heights show roof area within the filtered queue. For large queues, each bar shows the largest roof in its group. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending.
+In [Pergamino](http://127.0.0.1:8000/ui/?example=pergamino/W), the gold outlines come from independent AI readings of high-resolution OpenAerialMap drone imagery. The editable draft comes from Esri satellite imagery. Each example identifies the selected comparison and tracing sources.
 
-- **Save work** downloads a session with the photo, references, notes and decisions. Reopen it under **Open**. Save before reloading or closing the tab.
-- **Export** downloads the boundary, every draft with review notes, or only approved polygons with their OSM tags. The editor never uploads to OSM.
+Use the gold **Next roof** button or drag the review slider to jump to an outline. Bar heights show roof area within the filtered queue. For large queues, each bar shows the largest roof in its group. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending. **Return to queue** goes back to the area map and leaves that roof pending. Choose **Mark pending** to reopen a decision.
+
+- **Save work** downloads a portable JSON session with the photo, comparison layers, edited outlines, tags, notes and decisions. Reopen it under **Open**. Save before reloading or closing the tab. The editor keeps unsaved changes in memory.
+- **Help → Quick tour** replays the three steps. **Don’t show again** remembers your preference in this browser.
+- **Export** downloads GeoJSON for the boundary, every draft with review notes, or only approved polygons with their OSM tags. The editor never uploads to OSM.
 - To discuss an example, select a roof and copy the URL. It opens the original roof for anyone with access to the same deployment. Your edits stay local.
 
 ## Map your own area
