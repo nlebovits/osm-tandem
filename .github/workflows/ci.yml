@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Tests and security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.15"
+          python-version: "3.12"
+      - name: Scan GitHub Actions for unsafe configuration
+        run: uvx zizmor==1.33.1 --offline .github/workflows
+      - name: Audit locked dependencies
+        run: uv audit --locked
+      - name: Install locked environment
+        run: uv sync --locked --all-extras
+      - name: Lint Python and check for unsafe patterns
+        run: uv run --locked ruff check .
+      - name: Check formatting
+        run: uv run --locked ruff format --check .
+      - name: Check JavaScript syntax
+        run: |
+          for file in ui/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Run offline tests
+        run: uv run --locked --all-extras python -m unittest discover -s tests -v
