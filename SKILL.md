@@ -13,7 +13,7 @@ When the mapper asks to open or start Tandem, launch the app on their computer. 
 
 Run `python scripts/serve.py` with that environment in the background. If you are using an installed CLI, append `--prefer claude`, `--prefer codex` or `--prefer gemini` to match it. If the port is occupied, use `--port 0`. Keep the server bound to loopback. Verify the printed URL opens, give the mapper that link and explain how to stop the server. Leave it running. Wait for the mapper to start a job in the browser.
 
-If you cannot run commands on the mapper’s computer, point them to the [local setup instructions](https://github.com/nlebovits/osm-tandem#run-tandem). A server in a remote sandbox will not open on their localhost.
+If you cannot run commands on the mapper’s computer, ask them to paste the [quick start prompt](https://github.com/nlebovits/osm-tandem#quick-start) into a coding CLI on that computer. A server in a remote sandbox will not open on their localhost.
 
 ## Start a job
 

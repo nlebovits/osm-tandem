@@ -2,102 +2,53 @@
 
 Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft in your browser, correct the outlines and tags, then decide what to keep for OpenStreetMap.
 
-## Run Tandem
+## Quick start
 
-Paste this into [Claude Code](https://code.claude.com/docs/en/cli-reference), [Codex](https://developers.openai.com/codex/cli/) or [Gemini CLI](https://geminicli.com/docs/cli/) on your computer.
+Paste this into Claude Code, Codex or Gemini CLI on your computer.
 
 ```text
-Start OSM Tandem on my computer from https://github.com/nlebovits/osm-tandem. Follow “Open Tandem locally” in SKILL.md, keep the server running and give me the local link. I’ll choose the area in my browser.
+Install and start https://github.com/nlebovits/osm-tandem locally.
+Follow “Open Tandem locally” in SKILL.md and give me the link.
 ```
 
-Open the link your agent returns. Tandem serves the map and starts jobs on the same computer. It detects installed CLIs and uses the one you choose when you start mapping. Each job starts a fresh CLI session, so put any mapping instructions in the browser. Your provider may process the imagery and charge for usage.
-
-<details>
-<summary>Start the server yourself</summary>
-
-Use Python 3.11+ and a signed-in coding CLI. On macOS or Linux, run
-
-```sh
-git clone https://github.com/nlebovits/osm-tandem.git
-cd osm-tandem
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python scripts/serve.py
-```
-
-Open the printed URL, normally [http://127.0.0.1:8000/ui/](http://127.0.0.1:8000/ui/). Keep the server running. Stop it with Ctrl+C. Use `--port 0` for a free port, or `--prefer claude`, `--prefer codex` or `--prefer gemini` to preselect an installed CLI.
-
-</details>
-
-## Map an area
-
-1. **Find a place.** Type a neighborhood name or paste coordinates. Draw the boundary and choose **Finish**, or import a WGS84 GeoJSON polygon.
-2. **Choose imagery.** Keep the current Esri view, open a GeoTIFF or add an imagery URL. You can attach dated history and cloud-masked Sentinel-2 NDVI. The same [mapping instructions](SKILL.md) apply everywhere. The agent looks for additional sources, checks alignment and uses the best available evidence for each part of the area.
-3. **Run an agent.** Add optional instructions and choose **Run**. Check the agent, model and effort, then choose **Start mapping**. Leave the tab open. The local server accepts one task at a time, up to 512 MiB and one hour.
-4. **Review.** Every returned footprint starts pending. Check coverage, shared walls, missing roofs, duplicates and tags. Export approved outlines for your mapping editor.
-
-We developed this method mostly with frontier agents, usually Astra 6.3 at extra-high effort. Try other models and effort settings on a familiar block. Expect results to vary with the agent, available imagery and local conditions. We have no accuracy guarantee or controlled comparison across models.
-
-**Using a desktop chat without a local CLI?** Choose **Export task for a chat or CLI**. Give the ZIP and copied prompt to a vision-capable coding agent. Open the returned `reviewed.tandem.json` with **Open draft**. The ZIP includes the boundary, notes, selected inputs, skill and scripts.
-
-## Install from GitHub
-
-The local app already includes the skill. To use it independently in a chat, run one of these commands in a macOS or Linux terminal, then start a new session.
-
-**[Codex](https://developers.openai.com/codex/skills/)**
-
-```sh
-git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.agents/skills/osm-tandem"
-```
-
-**[Claude Code](https://code.claude.com/docs/en/skills)**
-
-```sh
-git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.claude/skills/osm-tandem"
-```
-
-**[Gemini CLI](https://geminicli.com/docs/cli/skills/)**
-
-```sh
-git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.gemini/skills/osm-tandem"
-```
-
-Ask the agent to use `osm-tandem` in a fresh workspace with your boundary and imagery. It can install the Python dependencies there with `python -m pip install -r requirements.txt` using the requirements file in the task or installation. To change the defaults for your team, fork the repo, edit [the mapping instructions](SKILL.md) and substitute your fork’s URL.
+Your agent installs Tandem and starts a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. The draft opens in the same tab.
 
 ## Choose imagery
 
-- **Esri World Imagery** is the initial background. A task can include a georeferenced crop of the visible map with the capture date left unknown. Large selections can lose detail at the screen zoom. Work a block at a time for sharper views. Verify that each source permits the intended processing and sharing.
-- **Your orthophoto.** Choose **Open GeoTIFF**. Use an 8-bit RGB GeoTIFF with a registered EPSG code. Enter its source and capture date if known. Starting a run sends the original file and selected attachments to the local agent. For a manual ZIP, choose whether to include the original.
-- **Remote imagery.** Paste a public HTTPS cloud optimized GeoTIFF or STAC URL, or choose [Philadelphia](https://data.source.coop/nlebovits/phl-aerial-imagery/catalog.json). The browser reads visible image windows and chooses overviews by zoom. Use RGB assets with browser-readable CORS headers, HTTP range requests and a supported compression. Large static collections need a GeoParquet item index with geographic bounding boxes and item filenames matching their IDs. The ZIP references intersecting items. Verify permissions, especially for collections marked proprietary.
-- **Open aerial imagery.** Choose **Imagery → Try the Pergamino drone photo** to draw inside the open sample. Elsewhere, **Layers → Find aerial imagery** can search OpenAerialMap. The agent can use other dated sources or ask you for a GeoTIFF if coverage is missing.
+Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area.
 
-Search suggestions use Photon after a pause in typing. Coordinate searches stay local. The optional aerial search sends the bounding box to HOT. The browser loads readers from jsDelivr on demand and may look up an unfamiliar EPSG code. Online basemaps receive visible tile requests. OSM streets are opt-in. The editor and scripts make no Overpass requests. Use one local OSM extract for a project.
+<!-- Add a screenshot of the imagery picker once the interface settles. -->
 
 ## Compare and edit
 
-[Rosario](http://127.0.0.1:8000/ui/?example=rosario/337) compares a saved OpenStreetMap snapshot with an AI draft traced on 2024 Esri imagery. The OSM side uses the 2022 IGN photo. The current Esri preview may have changed since tracing. Choose **First pass** to see how historical review changed the draft.
+In **Examples → Rosario**, drag the **Swipe** divider to compare the draft with OpenStreetMap. Select **First pass** to see what historical review changed.
 
-[Pergamino](http://127.0.0.1:8000/ui/?example=pergamino/W) pairs AI traces from open drone photography with AI traces from coarser Esri satellite imagery. **Swipe** moves the divider between the two backgrounds. **Satellite** shows the recorded Esri Wayback release. **Overlay** places both sets of outlines on that satellite image. Only the draft is editable. Dashed edges mark uncertainty.
+Every footprint starts pending. Select a roof, adjust its corners and tags as needed, then approve or reject it.
 
-Use **Layers → Show footprints** to inspect the imagery alone. **Import reference GeoJSON** adds existing buildings for comparison. In **Footprint review**, filter the queue and choose **Next** or use the arrow keys. The progress bar counts approvals and rejections. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending. **Return to queue** goes back to the area map and leaves that roof pending. Choose **Mark pending** to reopen a decision.
+**Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved outlines and their tags. Tandem never uploads to OSM.
 
-- **Save work** downloads a portable JSON session with the photo, comparison layers, edited outlines, tags, notes and decisions. Reopen it under **Open**. Save before reloading or closing the tab. The editor keeps unsaved changes in memory.
-- **Help → Quick tour** replays the three steps. **Don’t show again** remembers your preference in this browser.
-- **Export** downloads GeoJSON for the boundary, every draft with review notes, or only approved polygons with their OSM tags. The editor never uploads to OSM.
-- To discuss an example, select a roof and copy the URL. It opens the original roof for anyone with access to the same deployment. Your edits stay local.
+## What’s in the skill
+
+[SKILL.md](SKILL.md) gives the lead agent four steps. It can assign tiles to other agents or work through them in sequence.
+
+1. **Find and align imagery.** Search the [Portolan Registry](https://registry.portolan-sdi.org/) for coverage. Compare dates and resolution, then align views using stable landmarks.
+2. **Trace roofs.** Divide the area into tiles. Follow the eaves, check shadow direction and look for missed buildings in courtyards. Keep existing footprints out of the first pass.
+3. **Review ambiguous roofs.** Compare all available dates. An older image may show a gap between buildings that now touch. Sentinel-2 vegetation data (NDVI) can help identify gardens, but one pixel can cover both a garden and a roof.
+4. **Assemble the draft.** Check tile edges for gaps, duplicates and overlaps. Flag uncertain outlines and missing imagery for human review.
 
 ## How we developed it
 
-These are visual experiments in Argentina. **Examples** opens [all 39 saved maps](examples/index.json) in the same editor.
+We refined the instructions through visual comparisons in Argentina. Open **Examples** to explore [all 39 maps](examples/index.json).
 
-- **[Los Hornos](examples/los-hornos/)** — We divided Ex Club Planeadores into 49 sections, traced roofs and used shadows and vegetation to check ambiguous patches. A single Sentinel-2 pixel can cover several small roofs.
-- **[Papa Francisco](examples/papa-francisco/)** — Comparing five dates helped us distinguish extensions from separate roofs. In 2026 the first pass drew 444 polygons. Historical review suggested 497 roofs. We kept the original geometry where we couldn't see a dividing line. [Original time series](https://papa-francisco.lebovitsnissim.chatgpt.site)
-- **[Rosario](examples/rosario/)** — We kept OSM out of the drawing pass, then compared 500 reviewed outlines with 389 OSM features across 12 areas. In many cases I preferred the agent's outline when I looked at the imagery. That's a visual judgment. Counts alone can't establish accuracy. [Original comparison](https://rosario-footprints.lebovitsnissim.chatgpt.site)
-- **[Pergamino](examples/pergamino/)** — Comparing satellite and drone traces across nine blocks exposed systematic image shifts. We added alignment checks and a second look at faint roof extensions and shadows.
-- **[Across Argentina](examples/argentina/)** — We repeated the exercise on 12 more blocks. Compare the independent readings, especially where neighboring roofs touch. Even the aerial readings disagree on some splits.
+- In **[Los Hornos](examples/los-hornos/)**, we traced 49 sections of Ex Club Planeadores and used shadows and vegetation to check uncertain outlines.
+- In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. We split outlines only where we could see a boundary.
+- In **[Rosario](examples/rosario/)**, we hid OSM during tracing. The [comparison across 12 areas](https://rosario-footprints.lebovitsnissim.chatgpt.site) covered 500 agent outlines and 389 OSM features. Looking at the imagery, I often preferred the agent’s outline.
+- In **[Pergamino](examples/pergamino/)**, comparing satellite and drone imagery across nine blocks revealed systematic shifts. We added alignment checks and repeated the exercise on [12 more blocks across Argentina](examples/argentina/).
 
 ## Sources and contributions
 
-The examples are for inspection. IGN Argentina and [OpenAerialMap](https://openaerialmap.org/) supplied the cropped, aligned aerial views. Each map links to its source and identifies the provider and license where available. OpenAerialMap examples retain their [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) terms. Rosario includes a snapshot © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL. The experiments also used Esri World Imagery, Wayback, ReNaBaP boundaries and modified Copernicus Sentinel data. The viewer requests [Esri imagery](https://wiki.openstreetmap.org/wiki/Esri) on screen. The repository contains no Esri tiles. Los Hornos and Papa Francisco open as vector maps.
+Tandem’s code, documentation and skill are licensed under [Apache 2.0](LICENSE). The [Inter font](ui/fonts/OFL.txt), imagery and example data retain their own licenses.
 
-Before contributing, check source permissions, consult the local community and read the OSM [import guidelines](https://wiki.openstreetmap.org/wiki/Import/Guidelines) and [automated edits code of conduct](https://wiki.openstreetmap.org/wiki/Automated_Edits_code_of_conduct). Use an OSM editor to preserve existing objects and history. **Inspect this location in iD** opens the map at the current position. It sends no draft geometry.
+The examples use IGN Argentina aerial photography, [OpenAerialMap](https://openaerialmap.org/) imagery ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), Esri World Imagery and Wayback, ReNaBaP boundaries and modified Copernicus Sentinel data. The Rosario snapshot is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL.
+
+Before contributing to OSM, check source permissions, compare your draft with existing buildings and consult the local community. Read the [import guidelines](https://wiki.openstreetmap.org/wiki/Import/Guidelines) and [automated edits code of conduct](https://wiki.openstreetmap.org/wiki/Automated_Edits_code_of_conduct).

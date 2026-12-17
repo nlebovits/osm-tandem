@@ -66,7 +66,7 @@ def prepare_job(archive, work):
         raise ValueError("Invalid request.")
     if request.get("sample"):
         shutil.copyfile(ROOT / "examples/pergamino/W.webp", work / "sample.webp")
-    for name in ("SKILL.md", "requirements.txt"):
+    for name in ("LICENSE", "SKILL.md", "requirements.txt"):
         shutil.copyfile(ROOT / name, work / name)
     (work / "scripts").mkdir()
     for name in ("tandem", "review", "disagreement", "aerial"):
@@ -212,6 +212,7 @@ class Handler(BaseHTTPRequestHandler):
             f"/scripts/{s}.py" for s in ("tandem", "aerial", "disagreement", "review")
         }
         allowed = path.startswith(("/ui/", "/examples/")) or path in scripts | {
+            "/LICENSE",
             "/SKILL.md",
             "/requirements.txt",
             "/index.html",
