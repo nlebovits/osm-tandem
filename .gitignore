@@ -1,0 +1,6 @@
+# Keep working imagery, review sessions and drafts out of the examples.
+work/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
