@@ -655,9 +655,10 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 #evidenceFiles label { overflow-wrap: anywhere; flex-wrap: wrap }
 #evidenceFiles input { display: block; font-size: .83rem }
 #clearEvidence { color: #ffda96; margin-top: 11px }
-.agentLine { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 11px }
-#prepare .agentLine label { margin: 0 }
-#provider { min-width: 55% }
+#body details.connectionInfo { background: none; padding: 0; margin: 11px 0 0; font-size: .85rem }
+#body .connectionInfo summary { color: var(--dim); width: fit-content }
+#body .connectionInfo summary:hover { color: var(--paper) }
+#setupCommand { line-height: 1.52; padding: 11px 13px; border-radius: 9px; background: #0003 }
 #description { white-space: pre-line }
 #project p { overflow-wrap: anywhere }
 #agentNote { font-size: .84rem }

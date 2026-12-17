@@ -4,7 +4,14 @@ Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft
 
 ## Run Tandem
 
-Install and sign in to [Codex](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Gemini CLI](https://geminicli.com/docs/cli/). Use Python 3.11+ in a virtual environment. From a terminal, run
+In Tandem, choose **Connect agent → Copy prompt**. Paste it into a signed-in [Claude Code](https://code.claude.com/docs/en/cli-reference), [Codex](https://developers.openai.com/codex/cli/) or [Gemini CLI](https://geminicli.com/docs/cli/) session on the same computer. Keep the tab open. If prompted, review the setup commands and allow the browser to connect locally.
+
+The prompt asks your CLI to set up a temporary copy of Tandem with Python 3.11+. The tab connects automatically. When you choose **Start mapping**, Tandem starts a new job with the selected CLI and returns the draft here. Your conversation history stays separate.
+
+<details>
+<summary>Local installation and manual connection</summary>
+
+To run the whole app locally, activate a Python 3.11+ virtual environment and run
 
 ```sh
 git clone https://github.com/nlebovits/osm-tandem.git
@@ -13,15 +20,19 @@ python -m pip install -r requirements.txt
 python scripts/serve.py
 ```
 
-Open [Tandem](http://127.0.0.1:8000/ui/) and keep the terminal open. The runner starts the agent you select and returns the draft to the browser. The agent uses its existing account, permissions, model and compute limits. It needs vision, file access and permission to run the Python tools. Network access determines which additional sources it can find.
+Open [Tandem](http://127.0.0.1:8000/ui/) and keep the terminal open. The local page connects directly. The agent needs vision, file access and permission to run the Python tools. Network access determines which additional sources it can find.
 
-To use a hosted copy of the UI, start the same runner with `python scripts/serve.py --origin https://your-tandem-host.example`. Substitute the exact site origin. Choose **Connect agent** and enter the pairing code printed in the terminal. Use only a site you trust to start local jobs. Keep the runner on loopback. If your browser blocks local connections, open the local address above.
+For manual pairing with a trusted hosted UI, run `python scripts/serve.py --origin https://your-tandem-host.example` with that site's exact origin. Under **Connect agent → Manual connection**, enter the server address and printed pairing code. If your browser blocks local connections from a hosted page, open the local UI instead.
+
+The automatic prompt contains a fingerprint. The corresponding key stays in the tab's memory. Reloading the page requires a fresh prompt. The helper listens on loopback and exits after 15 minutes without contact or an active job. A manually started server runs until you stop it.
+
+</details>
 
 ## Map an area
 
 1. **Find a place.** Type a neighborhood name or paste coordinates. Draw the boundary and choose **Finish**, or import a WGS84 GeoJSON polygon.
 2. **Choose imagery.** Keep the current Esri view, open a GeoTIFF or add an imagery URL. You can attach dated history and cloud-masked Sentinel-2 NDVI. The same [mapping instructions](SKILL.md) apply everywhere. The agent looks for additional sources, checks alignment and uses the best available evidence for each part of the area.
-3. **Run an agent.** Select an agent and add optional instructions. Choose **Run agent**, check the model and effort, then choose **Start mapping**. Leave the tab open. The runner accepts one task at a time, up to 512 MiB and one hour.
+3. **Run an agent.** Add optional instructions and choose **Run**. Check the agent, model and effort, then choose **Start mapping**. Leave the tab open. The runner accepts one task at a time, up to 512 MiB and one hour.
 4. **Review.** Every returned footprint starts pending. Check coverage, shared walls, missing roofs, duplicates and tags. Export approved outlines for your mapping editor.
 
 We developed this method mostly with frontier agents, usually Astra 6.3 at extra-high effort. Try other models and effort settings on a familiar block. Expect results to vary with the agent, available imagery and local conditions. We have no accuracy guarantee or controlled comparison across models.

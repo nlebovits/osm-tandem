@@ -819,7 +819,7 @@ function githubLinks(){
 }
 function configure(run){
   agentDialog({
-    modal,el,run,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
+    modal,el,run,message,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
     task:async()=>{
       const evidence=evidenceFiles(), area=db.boundary;
       const source=await requestSource(area,true);
