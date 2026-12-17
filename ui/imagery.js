@@ -156,8 +156,8 @@ export async function connect(input,root){
   if(children.length)return {children:children.map(l=>({url:web(l.href,url),name:l.title||web(l.href,url).split('/').slice(-2,-1)[0]||l.href})),root:root||url,title:doc.title||doc.id};
   const items=await records(doc,url);
   if(!items.length||items.some(x=>x.bbox?.length!==4))throw Error('Choose a collection with georeferenced RGB items.');
-  const title=(root===philadelphia?'Philadelphia · ':'')+(doc.title||doc.id);
-  return new Raster({kind:'stac',catalog:root||url,collection:url,title,license:doc.license||'unspecified'},items);
+  const title=(root===philadelphia?'Philadelphia · ':'')+(doc.title||doc.properties?.title||doc.id);
+  return new Raster({kind:'stac',catalog:root||url,collection:url,title,license:doc.license||doc.properties?.license||'unspecified',credit:doc.properties?.['oam:producer_name']},items);
 }
 
 class Raster{

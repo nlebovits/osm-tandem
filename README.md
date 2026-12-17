@@ -2,19 +2,35 @@
 
 Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft in your browser, correct the outlines and tags, then decide what to keep for OpenStreetMap.
 
+## Run Tandem
+
+Install and sign in to [Codex](https://developers.openai.com/codex/cli/), [Claude Code](https://code.claude.com/docs/en/cli-reference) or [Gemini CLI](https://geminicli.com/docs/cli/). Use Python 3.11+ in a virtual environment. From a terminal, run
+
+```sh
+git clone https://github.com/nlebovits/osm-tandem.git
+cd osm-tandem
+python -m pip install -r requirements.txt
+python scripts/serve.py
+```
+
+Open [Tandem](http://127.0.0.1:8000/ui/) and keep the terminal open. The runner starts the agent you select and returns the draft to the browser. The agent uses its existing account, permissions, model and compute limits. It needs vision, file access and permission to run the Python tools. Network access determines which additional sources it can find.
+
+To use a hosted copy of the UI, start the same runner with `python scripts/serve.py --origin https://your-tandem-host.example`. Substitute the exact site origin. Choose **Connect agent** and enter the pairing code printed in the terminal. Use only a site you trust to start local jobs. Keep the runner on loopback. If your browser blocks local connections, open the local address above.
+
 ## Map an area
 
-From the repository root, run `python -m http.server 8000 --bind 127.0.0.1` and open [Tandem](http://127.0.0.1:8000/ui/). The editor is a static site. It needs no build or API key.
+1. **Find a place.** Type a neighborhood name or paste coordinates. Draw the boundary and choose **Finish**, or import a WGS84 GeoJSON polygon.
+2. **Choose imagery.** Keep the current Esri view, open a GeoTIFF or add an imagery URL. You can attach dated history and cloud-masked Sentinel-2 NDVI. The same [mapping instructions](SKILL.md) apply everywhere. The agent looks for additional sources, checks alignment and uses the best available evidence for each part of the area.
+3. **Run an agent.** Select an agent and add optional instructions. Choose **Run agent**, check the model and effort, then choose **Start mapping**. Leave the tab open. The runner accepts one task at a time, up to 512 MiB and one hour.
+4. **Review.** Every returned footprint starts pending. Check coverage, shared walls, missing roofs, duplicates and tags. Export approved outlines for your mapping editor.
 
-1. **Area.** Search for a place or paste latitude and longitude. Choose **Draw boundary**, click the corners and select **Finish**. You can also import a WGS84 GeoJSON polygon. For a first run, draw a small area inside the starting drone photo in Pergamino.
-2. **Agent.** Add optional instructions, such as a target date or how to handle attached roofs. Select **Download agent task**. Attach the ZIP to an agent with vision, file access and Python 3.11+, or unzip it in the agent’s workspace. Copy the prompt from Tandem and send it to the agent.
-3. **Review.** Choose **Open draft** and load `reviewed.tandem.json`. Check shared walls, missing roofs, duplicates and tags. Add existing buildings with **Layers → Add reference GeoJSON**. Export the approved outlines for your mapping editor.
+We developed this method mostly with frontier agents, usually Astra 6.3 at extra-high effort. Try other models and effort settings on a familiar block. Expect results to vary with the agent, available imagery and local conditions. We have no accuracy guarantee or controlled comparison across models.
 
-The ZIP includes the boundary, your instructions, [SKILL.md](SKILL.md), the [scripts](scripts/) and Python requirements. The lead agent divides the area into overlapping views and coordinates tracing and historical review. Agents without delegation can run the passes sequentially. The browser prepares the task and edits the result. Your agent runs separately.
+**Without a runner**, choose **Export task for a chat or CLI**. Give the ZIP and copied prompt to a vision-capable coding agent. Open the returned `reviewed.tandem.json` with **Open draft**. The ZIP includes the boundary, notes, selected inputs, skill and scripts. You can run just the static editor with `python -m http.server 8000 --bind 127.0.0.1`.
 
 ## Install from GitHub
 
-The ZIP works on its own. For repeated use, clone the repository into your agent’s personal skills directory. Run one of these commands in a macOS or Linux terminal, then start a new session.
+The ZIP works on its own. For repeated use, clone the repository into your agent’s personal skills directory. For a standalone installation, run one of these commands in a macOS or Linux terminal, then start a new session. The runner already includes the skill.
 
 **[Codex](https://developers.openai.com/codex/skills/)**
 
@@ -28,16 +44,22 @@ git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.agents/s
 git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.claude/skills/osm-tandem"
 ```
 
+**[Gemini CLI](https://geminicli.com/docs/cli/skills/)**
+
+```sh
+git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/.gemini/skills/osm-tandem"
+```
+
 Ask the agent to use `osm-tandem` in a fresh workspace with your boundary and imagery. It can install the Python dependencies there with `python -m pip install -r requirements.txt` using the requirements file in the task or installation. To change the defaults for your team, fork the repo, edit [the mapping instructions](SKILL.md) and substitute your fork’s URL.
 
 ## Choose imagery
 
-- **Esri World Imagery** opens for place searches. It provides visual context for drawing and checking edits. The task records the selected background and excludes map tiles. Your agent needs imagery it can process.
-- **Your orthophoto.** Choose **Imagery → Use a local orthophoto**. Use an 8-bit RGB GeoTIFF with a registered EPSG code. Enter its source and capture date, then include the original in the ZIP or provide it separately. The file stays local until you share it.
+- **Esri World Imagery** is the initial background. A task can include a georeferenced crop of the visible map with the capture date left unknown. Large selections can lose detail at the screen zoom. Work a block at a time for sharper views. Verify that each source permits the intended processing and sharing.
+- **Your orthophoto.** Choose **Open GeoTIFF**. Use an 8-bit RGB GeoTIFF with a registered EPSG code. Enter its source and capture date if known. Starting a run sends the original file and selected attachments to your runner. For a manual ZIP, choose whether to include the original.
 - **Remote imagery.** Paste a public HTTPS cloud optimized GeoTIFF or STAC URL, or choose [Philadelphia](https://data.source.coop/nlebovits/phl-aerial-imagery/catalog.json). The browser reads visible image windows and chooses overviews by zoom. Use RGB assets with browser-readable CORS headers, HTTP range requests and a supported compression. Large static collections need a GeoParquet item index with geographic bounding boxes and item filenames matching their IDs. The ZIP references intersecting items. Verify permissions, especially for collections marked proprietary.
-- **Open aerial imagery.** The starting photo is bundled for selections inside its coverage. Elsewhere, **Layers → Find aerial imagery** can search OpenAerialMap. The agent can use other dated sources or ask you for a GeoTIFF if coverage is missing.
+- **Open aerial imagery.** Choose **Imagery → Try the Pergamino drone photo** to draw inside the open sample. Elsewhere, **Layers → Find aerial imagery** can search OpenAerialMap. The agent can use other dated sources or ask you for a GeoTIFF if coverage is missing.
 
-Place names go to Photon on submission. The optional aerial search sends the bounding box to HOT. The browser loads readers from jsDelivr on demand and may look up an unfamiliar EPSG code. Online basemaps receive visible tile requests. OSM streets are opt-in. The editor and scripts make no Overpass requests. Use one local OSM extract for a project.
+Search suggestions use Photon after a pause in typing. Coordinate searches stay local. The optional aerial search sends the bounding box to HOT. The browser loads readers from jsDelivr on demand and may look up an unfamiliar EPSG code. Online basemaps receive visible tile requests. OSM streets are opt-in. The editor and scripts make no Overpass requests. Use one local OSM extract for a project.
 
 ## Compare and edit
 
@@ -45,7 +67,7 @@ Place names go to Photon on submission. The optional aerial search sends the bou
 
 [Pergamino](http://127.0.0.1:8000/ui/?example=pergamino/W) pairs AI traces from open drone photography with AI traces from coarser Esri satellite imagery. **Swipe** moves the divider between the two backgrounds. **Satellite** shows the recorded Esri Wayback release. **Overlay** places both sets of outlines on that satellite image. Only the draft is editable. Dashed edges mark uncertainty.
 
-Use the gold **Next roof** button or drag the review slider to jump to an outline. Bar heights show roof area within the filtered queue. For large queues, each bar shows the largest roof in its group. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending. **Return to queue** goes back to the area map and leaves that roof pending. Choose **Mark pending** to reopen a decision.
+Use **Layers → Show footprints** to inspect the imagery alone. **Import reference GeoJSON** adds existing buildings for comparison. In **Footprint review**, filter the queue and choose **Next** or use the arrow keys. The progress bar counts approvals and rejections. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending. **Return to queue** goes back to the area map and leaves that roof pending. Choose **Mark pending** to reopen a decision.
 
 - **Save work** downloads a portable JSON session with the photo, comparison layers, edited outlines, tags, notes and decisions. Reopen it under **Open**. Save before reloading or closing the tab. The editor keeps unsaved changes in memory.
 - **Help → Quick tour** replays the three steps. **Don’t show again** remembers your preference in this browser.

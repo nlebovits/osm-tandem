@@ -239,6 +239,7 @@ export class ReviewMap {
     const n=2**z, span=world/n*this.scale;
     const u=this.w/2-(world/2+this.center[0])*this.scale,v=this.h/2-(world/2+this.center[1])*this.scale;
     const visible=new Map();
+    if(this.base==='esri')this.screen={u,v,z,span,visible};
     for(let i=Math.max(0,Math.floor((from-u)/span));i<n && u+i*span<this.w;i++){
       for(let j=Math.max(0,Math.floor(-v/span));j<n && v+j*span<this.h;j++){
         const key=[this.base,release||'',z,i,j].join('/');
@@ -278,9 +279,60 @@ export class ReviewMap {
         }
         this.pump();
       };
+      if(key.startsWith('esri/'))tile.crossOrigin='anonymous';
       tile.src=url;
     }
     while(this.cache.size>240)this.cache.delete(this.cache.keys().next().value);
+  }
+  // Use only visible imagery. The view date is not a capture date.
+  async currentView(area) {
+    if(this.base!=='esri'||!this.w||!this.h)return null;
+    const extent=()=>{
+      let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+      for(const row of rings(area))for(const point of row){
+        const [x,y]=this.point(point);
+        l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+      }
+      return [l,t,r,b];
+    };
+    let [l,t,r,b]=extent();
+    if(l<0||t<0||r>this.w||b>this.h){
+      this.fit(null,false,true);
+      [l,t,r,b]=extent();
+    }
+    const view=this.screen;
+    if(!view||l<0||t<0||r>this.w||b>this.h)return null;
+    const {u,v,z,span,visible}=view,scale=256/span;
+    const pad=20*this.scale/Math.cos(this.coords()[1]*DEG);
+    const x0=Math.floor(Math.max(0,l-pad)),y0=Math.floor(Math.max(0,t-pad));
+    const x1=Math.ceil(Math.min(this.w,r+pad)),y1=Math.ceil(Math.min(this.h,b+pad));
+    const parts=[];
+    for(const key of visible.keys()){
+      const [i,j]=key.split('/').slice(-2).map(Number);
+      const x=u+i*span,y=v+j*span;
+      if(x<x1&&y<y1&&x+span>x0&&y+span>y0)parts.push({key,x,y});
+    }
+    if(!parts.length)return null;
+    const corners=[this.at([x0,y0]),this.at([x1,y0]),this.at([x0,y1])];
+    const end=Date.now()+10000;
+    while(parts.some(p=>!this.cache.get(p.key)?.complete)&&Date.now()<end){
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=clamp(Math.round((x1-x0)*scale),1,4096);
+    canvas.height=clamp(Math.round((y1-y0)*scale),1,4096);
+    const ctx=canvas.getContext('2d');
+    ctx.scale(canvas.width/(x1-x0),canvas.height/(y1-y0));
+    for(const {key,x,y} of parts){
+      const tile=this.cache.get(key);
+      if(!tile?.naturalWidth)return null;
+      ctx.drawImage(tile,x-x0,y-y0,span+.25,span+.25);
+    }
+    const viewImage=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if(!viewImage)return null;
+    return {viewImage,imagery:{kind:'view',file:'view.png',corners,zoom:z,
+      title:'Esri World Imagery',credit:'Esri, Vantor, Earthstar Geographics, GIS community',
+      viewed:new Date().toISOString(),date:null,usage:'Displayed crop. Check capture date, resolution and alignment against other sources.'}};
   }
   requestDraw() {
     if(!this.tick)this.tick=requestAnimationFrame(()=>{this.tick=null;this.draw()});
@@ -294,7 +346,7 @@ export class ReviewMap {
     const auto=this.base==='local'&&this.autoSource;
     const aerial=auto&&this.aerialRef;
     const split=aerial&&this.mode==='swipe';
-    const satellite=auto&&this.mode!=='photo'&&!(aerial&&this.mode==='ref');
+    const satellite=auto&&!(aerial&&this.mode==='ref');
     const remote=satellite||this.base==='esri'||this.base==='osm';
     const release=satellite?String(this.data.source).match(/^Esri Wayback (\d+)/)?.[1]:null;
     const showLocal=this.base==='local'&&(!satellite||split);
@@ -326,8 +378,9 @@ export class ReviewMap {
     }
     credit.hidden=this.base!=='raster'&&(!remote||this.base==='osm');
     $('credit').hidden=!showLocal;
-    const showRef=['swipe','overlay','ref'].includes(this.mode);
-    const showDraft=!['ref','photo'].includes(this.mode);
+    const visible=$('footprints').checked;
+    const showRef=visible&&['swipe','overlay','ref'].includes(this.mode);
+    const showDraft=visible&&this.mode!=='ref';
     for(const [id,side] of [['refLabel','Left'],['draftLabel','Right']]){
       const label=$(id);
       const text=(this.mode==='swipe'&&w>620?side+' · ':'')+(label.dataset.name||'');
@@ -366,7 +419,7 @@ export class ReviewMap {
     };
     if(showRef)layer(this.data.references[this.layer]?.features||[],true,0,this.mode==='swipe'?cut:w);
     if(showDraft)layer(this.data.draft.features,false,this.mode==='swipe'?cut:0,w);
-    if($('frame').checked&&this.data.boundary&&this.mode!=='photo'){
+    if($('frame').checked&&this.data.boundary){
       const path=this.path(this.data.boundary);
       c.save();
       if(this.actions.planning()){
@@ -395,10 +448,7 @@ export class ReviewMap {
     $('seam').setAttribute('aria-valuenow',Math.round(this.split*100));
     $('osmCredit').hidden=this.base!=='osm'&&!(this.data.study==='rosario'&&!showLocal);
     for(const b of $('mode').children)b.setAttribute('aria-pressed',String(b.dataset.view===this.mode));
-    const label=this.base==='osm'?'Map':this.base!=='local'||this.photo?'Photo':'Background';
-    if($('background').textContent!==label)$('background').textContent=label;
-    $('background').hidden=this.base==='local'&&!this.photo;
-    $('mode').hidden=this.base==='local'&&!this.photo&&!this.data.references.length;
+    $('mode').hidden=!this.data.references.length;
     const [lon,lat]=this.coords();
     $('coords').textContent=lat.toFixed(5)+'°, '+lon.toFixed(5)+'°';
     const m=Math.cos(lat*DEG)/this.scale;
@@ -424,7 +474,7 @@ export class ReviewMap {
     seam.onpointermove=e=>{if(seam.hasPointerCapture(e.pointerId))slide(e)};
     seam.onkeydown=e=>{if(['ArrowRight','ArrowLeft'].includes(e.key)){this.split=clamp(this.split+(e.key==='ArrowRight'?.05:-.05),.02,.98);this.draw();e.preventDefault()}};
     this.el.onwheel=e=>{e.preventDefault();this.zoom(Math.exp(-clamp(e.deltaY,-150,150)/420),pos(e))};
-    const editable=()=>this.tool==='select'&&['draft','overlay'].includes(this.mode);
+    const editable=()=>$('footprints').checked&&this.tool==='select'&&['draft','overlay'].includes(this.mode);
     this.el.oncontextmenu=e=>{
       e.preventDefault();if(!editable())return;
       const hit=this.handle(pos(e));if(!hit||hit.mid)return;
@@ -480,7 +530,7 @@ export class ReviewMap {
         if(this.points.length>=3&&dist(p,this.point(this.points[0]))<10)return this.actions.finish();
         this.points.push(this.at(p));$('undo').disabled=false;this.draw();return;
       }
-      if(['ref','photo'].includes(this.mode)||this.mode==='swipe'&&p[0]<this.w*this.split)return;
+      if(!$('footprints').checked||this.mode==='ref'||this.mode==='swipe'&&p[0]<this.w*this.split)return;
       const f=this.data.draft.features.findLast(f=>this.ctx.isPointInPath(this.path(f.geometry),p[0]*this.dpr,p[1]*this.dpr,'evenodd'));
       this.actions.pick(f);
     };

@@ -10,7 +10,7 @@ export const sample={
   url:'https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/62f135bd140bec00067db8f1'
 };
 
-export const prompt='Unpack the Tandem task and follow SKILL.md and request.json. Map every building in boundary.geojson. Coordinate tracing and review agents where available. Return reviewed.tandem.json and reviewed.geojson with all decisions pending. Do not upload to OSM.';
+export const prompt='Unpack the Tandem task and follow SKILL.md and request.json. Map every building in boundary.geojson. Coordinate tracing and review agents where available. Use earlier imagery and Sentinel-2 NDVI when available. Map visible roofs even with incomplete data. Report the sources used and any gaps. Return reviewed.tandem.json and reviewed.geojson with all decisions pending. Do not upload to OSM.';
 
 export function bounds(g){
   const box=[180,90,-180,-90];
@@ -96,7 +96,7 @@ async function asset(url){
   if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Could not load '+url+'. Check the connection and try again.');
   return new Uint8Array(await r.arrayBuffer());
 }
-export async function makeTask(boundary,notes,includeSample,{imagery,file}={}){
+export async function makeTask(boundary,notes,includeSample,{imagery,file,viewImage,evidence=[]}={}){
   checkArea(boundary);
   const paths=['SKILL.md','requirements.txt','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
   const files=await Promise.all(paths.map(async path=>[path,await asset('../'+path)]));
@@ -112,7 +112,16 @@ export async function makeTask(boundary,notes,includeSample,{imagery,file}={}){
     request.sample={...info,file:'sample.webp',processing:'Cropped and aligned to the satellite grid. Corners are top left, top right, bottom left in WGS84.'};
   }
   if(imagery)request.imagery=imagery;
+  if(viewImage)files.push(['view.png',viewImage]);
   if(file)files.push(['target.tif',file]);
+  request.prefer=['historical-imagery','sentinel-2-ndvi'];
+  request.inputs=[];
+  for(const [i,{kind,date,blob}] of evidence.entries()){
+    if(!['history','ndvi'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Set the date for each imagery attachment.');
+    const path=kind+'-'+i+'.tif';
+    request.inputs.push({kind,date,path,source:blob.name});files.push([path,blob]);
+  }
+  if(files.reduce((sum,[,f])=>sum+(f.size??f.length),0)>2000000000)throw Error('Crop the attachments or use remote imagery for this area.');
   const geo={type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:boundary}]};
   files.push(['boundary.geojson',encode(JSON.stringify(geo))],['request.json',encode(JSON.stringify(request,null,2))]);
   return zip(files);

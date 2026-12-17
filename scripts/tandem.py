@@ -122,6 +122,15 @@ def prepare(args):
                 "Use a distinct --history YYYY-MM-DD=image.tif per capture."
             )
         dates[day] = Path(path)
+    offsets = {}
+    for value in args.offset:
+        day, _, pair = value.partition("=")
+        if day == args.date or day not in dates or day in offsets:
+            raise ValueError("Set one offset for each adjusted supporting date only.")
+        east, north = map(float, pair.split(","))
+        if not math.isfinite(east + north):
+            raise ValueError("Offsets must be finite metres.")
+        offsets[day] = (east, north)
     for path in [*dates.values(), *([args.ndvi] if args.ndvi else [])]:
         if not path.is_file():
             raise ValueError(f"Local raster missing: {path}")
@@ -131,6 +140,7 @@ def prepare(args):
     if bool(args.ndvi) != bool(args.ndvi_date):
         raise ValueError("Provide both --ndvi and --ndvi-date.")
     left, bottom, right, top = region.bounds
+
     # GeoJSON round trips can turn 60 m into 60.0007 m. Ignore sub-pixel
     # slivers so a single task does not turn into four tracing jobs.
     def cell_count(span):
@@ -156,7 +166,9 @@ def prepare(args):
             tile = {"id": key, "left": x - pad, "top": y + pad, "row": row, "col": col}
             for day, path in dates.items():
                 with rasterio.open(path) as src:
-                    im, mask = sheet(src, crs, x - pad, y + pad, size, px)
+                    # To move the image east and north, sample west and south.
+                    dx, dy = offsets.get(day, (0, 0))
+                    im, mask = sheet(src, crs, x - pad - dx, y + pad - dy, size, px)
                 if day == args.date:
                     im.save(folder / "plain.png")
                     grid(im, margin).save(folder / "grid.png")
@@ -199,6 +211,7 @@ def prepare(args):
             "source": args.source,
             "date": args.date,
             "ndviDate": args.ndvi_date,
+            "offsetsEastNorth": offsets,
             "captures": {k: v.name for k, v in dates.items()},
             "crs": crs.to_string(),
             "boundary": mapping(area),
@@ -317,6 +330,11 @@ def assemble(args):
             "boundary": meta["boundary"],
             "description": f"{len(meta['tiles'])} tiles. {len(gaps)} with coverage gaps. Check seams and empty areas.",
             "partialTiles": gaps,
+            "evidence": {
+                "history": [day for day in meta["captures"] if day != meta["date"]],
+                "ndviDate": meta.get("ndviDate"),
+                "offsetsEastNorth": meta.get("offsetsEastNorth", {}),
+            },
             "photo": {"data": photo, "corners": meta["corners"]},
             "draft": fc,
             "references": [],
@@ -382,13 +400,14 @@ def ndvi(args):
 
 
 def sample(args):
-    """Georeference the open Pergamino crop using the viewer's three corners."""
-    meta = json.loads(read(Path("request.json"))).get("sample")
-    if not meta or meta.get("file") != "sample.webp":
-        raise ValueError("This task has no sample photo. Use a dated RGB GeoTIFF.")
+    """Locate a view or the sample from its three georeferenced corners."""
+    request = json.loads(read(Path("request.json")))
+    meta = request.get("sample") or request.get("imagery", {})
+    if meta.get("file") not in ("sample.webp", "view.png"):
+        raise ValueError("No map crop attached. Use an available RGB GeoTIFF.")
     if args.out.exists():
         raise FileExistsError(args.out)
-    with Image.open("sample.webp") as image:
+    with Image.open(meta["file"]) as image:
         rgb = np.asarray(image.convert("RGB"))
     height, width = rgb.shape[:2]
     mercator = project(4326, 3857)
@@ -415,14 +434,18 @@ def sample(args):
     ) as dst:
         dst.write(rgb.transpose(2, 0, 1))
         dst.update_tags(
-            source=meta["credit"], license=meta["license"], capture=meta["date"]
+            source=meta["credit"],
+            license=meta.get("license", "unspecified"),
+            capture=meta.get("date") or "unknown",
         )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(required=True)
-    p = sub.add_parser("sample", help="Convert the bundled drone crop to GeoTIFF.")
+    p = sub.add_parser(
+        "sample", help="Convert the attached map view or sample to GeoTIFF."
+    )
     p.set_defaults(func=sample)
     p.add_argument("out", type=Path)
     p = sub.add_parser(
@@ -435,7 +458,16 @@ def main():
     def day(x):
         return date.fromisoformat(x).isoformat()
 
-    p.add_argument("--date", required=True, type=day)
+    p.add_argument(
+        "--date", required=True, type=lambda s: "unknown" if s == "unknown" else day(s)
+    )
+    p.add_argument(
+        "--offset",
+        action="append",
+        default=[],
+        metavar="YYYY-MM-DD=EAST,NORTH",
+        help="Measured correction to supporting imagery, in grid metres.",
+    )
     p.add_argument("--source", required=True)
     p.add_argument("--history", action="append", default=[], metavar="YYYY-MM-DD=TIFF")
     p.add_argument("--ndvi", type=Path)

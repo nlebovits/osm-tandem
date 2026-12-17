@@ -99,7 +99,7 @@ select {
 }
 option { background: var(--ink); color: var(--paper) }
 input::placeholder, textarea::placeholder { color: #b2beba }
-.row,.between,header,footer,.stats,#mode,#queue,#tip,#legend,#choices { display: flex; align-items: center }
+.row,.between,header,footer,.stats,#mode,#tip,#legend,#choices { display: flex; align-items: center }
 .row,.between { gap: 10px }
 .between,header,footer { justify-content: space-between }
 .surface,.badge {
@@ -273,35 +273,21 @@ body:has(#layerPanel:popover-open) #layers { color: var(--amber) }
 #legend #uncLabel::before { height: 0; border-top: 2px dashed #eee; background: none }
 #legend #approvedLabel::before { background: #86c7ff }
 #legend #rejectedLabel::before { background: #fd968f }
-#queue,#tip { width: 100%; gap: 17px; padding: 13px 18px }
-#next { border-radius: 50%; width: 44px; height: 44px; flex: none }
-#next svg { width: 23px; height: 23px; stroke-width: 1.35 }
-#counter .kicker { color: #d3ddda; font-size: .75rem }
-#progress { font-size: 1.38rem; font-weight: 490; letter-spacing: -.035em; white-space: nowrap }
-#track { flex: 1; position: relative; min-width: 50px; height: 52px }
-#chart { position: absolute; top: 0; width: 100%; height: 23px; fill: #ffce7969 }
-#scrub {
-  --percent: 0%;
-  width: 100%;
-  position: absolute;
-  top: 14px;
-  left: 0;
-  height: 20px;
-  margin: 0;
-  background: transparent;
-  appearance: none;
-  cursor: ew-resize;
-  touch-action: none;
-}
-#scrub::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(to right,var(--amber) var(--percent),#ffffff68 var(--percent)) }
-#scrub::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; margin-top: -5px; background: white; box-shadow: 0 1px 4px #0005 }
-#scrub::-moz-range-track { height: 3px; background: #ffffff68 }
-#scrub::-moz-range-progress { background: var(--amber); height: 3px }
-#scrub::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: white }
-#ticks { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; font-size: .75rem; color: var(--dim) }
-#queue .row { gap: 3px }
-#filter { border-radius: 20px; padding: 8px 26px 8px 12px; width: 111px; background-color: transparent; font-size: .875rem }
-#prev { width: 29px; height: 34px }
+#queue { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 13px }
+#queue .count { font-size: .865rem; color: var(--dim) }
+#progress { font-size: .88rem; font-weight: 565; color: var(--paper) }
+#done { appearance: none; display: block; border: 0; width: 100%; height: 4px; background: var(--line); border-radius: 2px; margin: 7px 0 12px; overflow: hidden }
+#done::-webkit-progress-bar { background: transparent }
+#done::-webkit-progress-value { background: var(--mint); border-radius: 2px; transition: width .18s ease-out }
+#done::-moz-progress-bar { background: var(--mint) }
+#queue .row { gap: 6px }
+#filter { flex: 1; font-size: .875rem; padding: 7px 25px 7px 10px }
+#prev,#next { height: 35px }
+#prev { width: 30px }
+#next { padding: 0 10px 0 14px; gap: 1px }
+#next svg { width: 17px; height: 17px }
+.editing #queue { margin: 7px 0 12px; padding: 0 0 10px; border-top: none; border-bottom: 1px solid var(--line) }
+#tip { display: flex; align-items: center }
 #tip { width: max-content; max-width: 100%; padding: 11px 14px; font-size: .875rem; gap: 9px }
 #tip span { margin-right: 6px }
 #scale { position: fixed; bottom: 48px; left: var(--edge); text-align: center; font-size: .75rem; line-height: 1.6; border-bottom: 2px solid white; box-shadow: 0 2px 1px #0004; white-space: nowrap; pointer-events: none }
@@ -386,14 +372,14 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   .stats { margin-top: 12px }
   .line { margin-block: 12px }
   #lower { gap: 10px; bottom: 39px }
-  #queue { padding-block: 10px }
+
   .group button { width: 37px; height: 36px }
 }
 @media (max-width: 1060px) {
   :root { --deck: calc(100vw - 401px); --rail: calc(50% + 106px) }
   #mode button { padding: 9px }
   .brand h1 { font-size: 1.53rem }
-  #queue { gap: 12px; padding-inline: 13px }
+
   #legend { gap: 10px }
   #save span { display: none }
 }
@@ -407,7 +393,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #summary { max-height: calc(100dvh - var(--start) - 179px) }
   #scale,#coords { display: none }
   #lower { bottom: 37px; gap: 9px }
-  #queue { gap: 12px; padding: 10px 13px }
+
   #legend { max-width: 95vw }
   #summary.collapsed { max-width: 70vw }
 }
@@ -426,13 +412,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #summary.collapsed { width: auto }
   .group button { width: 33px; height: 33px }
   #dock { gap: 6px }
-  #queue { gap: 9px; padding: 10px }
-  #counter .kicker { letter-spacing: .06em }
-  #progress { font-size: 1.15rem }
-  #next { width: 37px; height: 37px }
-  #filter { width: 100px; padding-left: 9px; font-size: .81rem }
-  #prev { width: 23px }
-  #ticks span:nth-child(even):not(:last-child) { display:none }
+
   #legend { font-size: .75rem; gap: 7px 11px; padding: 7px 12px }
   #lower { bottom: max(48px,calc(env(safe-area-inset-bottom) + 42px)) }
   #tip { font-size: .81rem; padding: 9px; gap: 5px }
@@ -445,16 +425,13 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #examples { padding-inline: 6px }
   .actions .badge { padding-inline: 7px }
   #mode button { padding-inline: 8px }
-  #queue { gap: 7px }
-  #track { min-width: 30px }
-  #ticks span:not(:first-child):not(:last-child) { display:none }
+
 }
 @media (max-width: 385px) {
   #examples { width: 28px; font-size: 0; gap: 0 }
   #mode button { padding-inline: 5px }
   #mode { max-width: 99vw }
-  #filter { width: 86px; padding-right: 18px; background-position: right 3px center }
-  #prev { width: 19px }
+
 }
 @media (max-height: 620px) {
   :root { --start: 73px }
@@ -467,12 +444,9 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   .group button { width: 31px; height: 29px }
   #lower { bottom: 33px; width: min(500px,calc(100vw - 374px)); left: calc(50% + 115px) }
   #legend { display: none }
-  #queue { padding: 5px 9px; gap: 6px }
+
   #mode button { padding: 8px 5px; font-size: .81rem }
-  #progress { font-size: 1rem }
-  #next { width: 33px; height: 33px }
-  #counter .kicker { letter-spacing: .02em }
-  #queue { gap: 4px }
+
   #examples { padding: 7px }
 }
 @media (max-height: 620px) and (max-width: 750px) {
@@ -482,14 +456,14 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #dock { top: 53% }
   #summary { max-height: calc(100dvh - 151px); z-index: 5 }
   #lower { width: min(420px,calc(100vw - 18px)); left: 50% }
-  #track { min-width: 36px }
+
 }
 @media (max-width: 620px) and (min-height: 621px) {
   #summary.editing {
     top: auto;
-    bottom: max(130px,calc(env(safe-area-inset-bottom) + 124px));
+    bottom: max(50px,calc(env(safe-area-inset-bottom) + 44px));
     width: calc(100vw - 24px);
-    max-height: min(30dvh,245px);
+    max-height: min(39dvh,335px);
     padding: 11px 15px;
   }
   #summary.editing.collapsed { width: auto }
@@ -504,8 +478,8 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
 /* Boundary selection and agent handoff share the editor's map. */
-body:not(.planning) :is(#project,#steps,#repo),
-.planning :is(#summary,#mode,#save,#export,#addRef,#select,#trace,#area,#legend,#queue),
+body:not(.planning) :is(#project,#steps,#repo,#layerBoundary),
+.planning :is(#summary,#mode,#save,#export,#addRef,#select,#trace,#area,#legend,#queue,#newTask,#footprintsRow),
 .planning:not(.drawing) #tools, .planning.drawing #project { display: none }
 header a { pointer-events: auto }
 #repo { display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; font-weight: 495; line-height: 1.35; color: var(--paper) }
@@ -565,8 +539,6 @@ header a { pointer-events: auto }
 #prepare .fine,#prompt { font-size: .82rem; line-height: 1.52; color: var(--dim); margin: 8px 0 14px }
 #prompt { padding: 10px 12px; background: #0003; border-radius: 9px; user-select: all; color: #e4ede8; margin: 12px 0 8px }
 #setupCommand { margin: 9px 0; font-size: .81rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
-#installTabs { display: flex; gap: 6px; margin: 10px 0 }
-#installTabs button { padding: 6px 12px; border: 1px solid var(--line) }
 #newTask { margin-top: 10px; padding-block: 9px }
 @media (max-width: 1030px) {
   #steps { padding: 12px 14px; font-size: .82rem }
@@ -614,3 +586,82 @@ header a { pointer-events: auto }
 #prepare #includeLabel { justify-content: flex-start }
 #sourceStatus { position: fixed; bottom: 88px; right: var(--edge); max-width: min(320px,74vw); border-radius: 9px; background: var(--glass); font-size: .8rem; padding: 8px 12px; pointer-events: none; z-index: 4 }
 @media (max-width: 640px) { #sourceStatus { bottom: auto; top: 79px; right: auto; left: 10px } }
+
+.sourcePicker { padding: 11px 0 14px; border-block: 1px solid var(--line); margin: 15px 0 }
+.sourcePicker #pickSource { margin: 0; color: var(--paper); font-weight: 540 }
+#activeMap { max-width: 68%; font-size: .86rem }
+.alternatives { gap: 9px 16px; flex-wrap: wrap; margin-top: 6px }
+.alternatives button,.alternatives #chooseSource { color: #ffda96; font-size: .85rem; margin: 0 }
+.alternatives button:hover { text-decoration: underline }
+#manual { border-top: 1px solid var(--line); padding-top: 11px; font-size: .86rem }
+summary { color: #f5f4ed; cursor: pointer }
+#resetArea { padding-block: 5px; font-size: .86rem; color: var(--dim) }
+#run { margin-top: 14px }
+#layerPanel { width: 221px; max-height: 82dvh; overflow-y: auto }
+#layerPanel label { gap: 9px; margin: 9px 0 }
+#layerPanel .line { margin-block: 10px }
+#results { max-height: min(27vh,245px); overflow: auto }
+#results button { padding: 8px; width: 100%; line-height: 1.35 }
+#results button:hover, #results button:focus-visible { background: #ffffff10 }
+#results small { font-size: .75rem; margin-left: auto }
+#summary .stats { margin: 14px 0; gap: 12px }
+#summary .stats strong { font-size: 1.36rem }
+#summary .stats small { margin: 2px 0 0 }
+#summary #description { font-size: .83rem }
+#summary .origin { font-size: .85rem; margin: 5px 0 }
+#summary .helper { margin-top: 9px }
+#summary #title { font-size: 1.31rem; overflow-wrap: anywhere }
+#summary #roofID, #summary #areaValue { font-size: .94rem; overflow-wrap: anywhere }
+#summary #evidence { font-size: .9rem }
+#body .fieldset { margin: 12px 0 }
+#body .fieldset label { color: var(--dim); margin: 5px 0 }
+#body .fieldset input, #body .fieldset select { font-size: .91rem; width: 100%; padding-block: 10px }
+#body .notice { color: var(--dim); font-size: .855rem; margin: 10px 0; line-height: 1.45; overflow-wrap: anywhere }
+#body .notice:empty { display: none }
+#body .error { color: #ffcb93 }
+#body progress { width: 100%; height: 8px }
+#body .cost { font-size: .84rem; color: var(--amber) }
+#newTask { color: #ffda96 }
+#newTask::before { content: "+"; line-height: 1; font-size: 1.05rem }
+#mode:has([data-view="swipe"][hidden]) { display: none }
+body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh - var(--start) - 74px) }
+@media (max-width: 1180px) { body:not(.planning) #fullscreen { display: none } }
+@media (max-width: 1060px) { body:not(.planning) #newTask::before { display: none } }
+@media (max-width: 620px) {
+  body:not(.planning) #newTask { position: fixed; right: var(--edge); top: 119px; padding: 8px 11px }
+  body:not(.planning) #newTask::before { display: inline }
+  body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh - var(--start) - 118px); width: min(298px,calc(100vw - 120px)) }
+  .editing #queue { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; margin-bottom: 6px }
+  .editing #done, .editing .count span { display: none }
+  .editing #progress { white-space: nowrap; font-size: .81rem }
+  .editing #queue .row { min-width: 0 }
+  .editing #filter { max-width: 112px }
+  #project #search { margin: 9px 0 }
+  .sourcePicker { margin: 12px 0; padding-block: 8px }
+  .alternatives { gap: 8px 13px }
+  #newTask { font-size: .79rem }
+}
+@media (max-width: 620px) and (max-height: 680px) {
+  body:not(.planning) #newTask { top: auto; right: calc(var(--edge) + 44px); bottom: 83px }
+}
+
+#body details { margin: 14px 0; padding: 11px 13px; border-radius: 9px; background: #ffffff09 }
+#body details p,#body details a { margin: 8px 0 0; font-size: .865rem }
+#body .fieldset input[type=password], #evidenceFiles input {
+  border: 1px solid var(--line); padding: 8px 10px; background-color: #ffffff0f; border-radius: 8px; width: 100%
+}
+#evidenceFiles { margin: 13px 0 10px; font-size: .875rem }
+#evidenceFiles summary { color: var(--dim) }
+#evidenceFiles label { overflow-wrap: anywhere; flex-wrap: wrap }
+#evidenceFiles input { display: block; font-size: .83rem }
+#clearEvidence { color: #ffda96; margin-top: 11px }
+.agentLine { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 11px }
+#prepare .agentLine label { margin: 0 }
+#provider { min-width: 55% }
+#description { white-space: pre-line }
+#project p { overflow-wrap: anywhere }
+#agentNote { font-size: .84rem }
+#next { min-width: 72px }
+#prepare .fine { margin-bottom: 8px }
+#body input[type=password] { font-family: inherit }
+#project:not(:has(#prepare[hidden])) { scrollbar-width: thin }

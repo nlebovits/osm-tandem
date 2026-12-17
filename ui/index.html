@@ -32,10 +32,10 @@
     <button data-view="overlay" title="Show both sets of outlines together">Overlay</button>
     <button id="refView" data-view="ref">Comparison</button>
     <button id="draftView" data-view="draft">Draft</button>
-    <button data-view="photo" id="background" title="Hide all outlines">Photo</button>
   </nav>
   <div class="row actions">
     <a class="badge" id="repo" href="https://github.com/nlebovits/osm-tandem" target="_blank" rel="noopener">GitHub ↗</a>
+    <button id="newTask" class="badge" title="Map a new area">New area</button>
     <button id="open" class="badge" title="Open or start a project">Open</button>
     <button id="save" class="badge" aria-label="Save work" title="Download a JSON session to resume later with Open">Save<span> work</span></button>
     <button id="export" class="badge">Export</button>
@@ -52,31 +52,52 @@
   <div id="projectBody">
     <section id="locate">
       <h2>Map an area</h2>
-      <p>Choose a boundary, have your AI agent trace the buildings, then review its draft here.</p>
+      <p>Find a neighborhood, then draw or import its boundary. An agent can trace the roofs for you to review.</p>
       <form id="search" role="search">
-        <input id="place" aria-label="Place or coordinates" placeholder="Place or coordinates" required autocomplete="off" maxlength="220">
+        <input id="place" aria-label="Place or coordinates" placeholder="Search places or paste coordinates" required autocomplete="off" maxlength="220">
         <button id="find" aria-label="Find place" title="Search by name, latitude and longitude, or map link"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4 4"/></svg></button>
       </form>
       <div id="results" role="status"></div>
-      <button id="pickSource" class="between wide"><span>Imagery</span><span id="activeMap">Drone photo</span></button>
+      <div class="sourcePicker">
+        <button id="pickSource" class="between wide"><span>Imagery</span><span id="activeMap">Esri World Imagery</span></button>
+        <div class="row alternatives"><button id="localFile">Open GeoTIFF</button><button id="remoteURL">Add imagery URL</button></div>
+      </div>
       <button id="draw" class="primary wide">Draw boundary</button>
-      <button id="importArea" class="secondary wide">Import GeoJSON boundary</button>
+      <button id="importArea" class="secondary wide">Import boundary · GeoJSON</button>
     </section>
     <section id="prepare" hidden>
-      <h2>Brief your agent</h2>
+      <h2>Map buildings</h2>
       <div class="between" id="areaInfo"><span id="size"></span><button id="redraw">Redraw</button></div>
       <p id="coverage"></p>
-      <button id="chooseSource">Change imagery</button>
+      <div class="row alternatives"><button id="chooseSource">Change imagery</button><button id="aerialSearch">Find open imagery</button></div>
       <div id="photoDetails" hidden>
         <label for="captured">Capture date</label><input id="captured" type="date">
         <label for="attribution">Source / credit</label><input id="attribution" maxlength="160" placeholder="Photographer or agency">
-        <label id="includeLabel"><input type="checkbox" id="includeFile">Include the original file in the ZIP</label>
+
       </div>
+      <details id="evidenceFiles">
+        <summary>Historical imagery &amp; NDVI</summary>
+        <p class="fine">Optional. Add any dated GeoTIFFs you have. Your agent will use what it can find.</p>
+        <label for="historyFile">Earlier RGB imagery</label>
+        <input id="historyFile" type="file" accept=".tif,.tiff" multiple>
+        <div id="historyDates"></div>
+        <label for="ndviFile">Cloud-masked Sentinel-2 NDVI</label>
+        <input id="ndviFile" type="file" accept=".tif,.tiff">
+        <div id="ndviDates"></div>
+        <button id="clearEvidence" class="quiet" hidden>Clear attachments</button>
+      </details>
       <label for="instructions">Instructions <small>Optional</small></label>
       <textarea id="instructions" rows="3" maxlength="4000" placeholder="Use imagery from 2023. Run two independent passes. Flag tin roofs under trees."></textarea>
-      <p class="fine">The ZIP includes the boundary, your instructions, the Tandem skill and scripts.</p>
-      <button id="buildTask" class="primary wide">Download agent task</button>
-      <button id="resetArea" class="secondary wide">Choose another area</button>
+      <div class="agentLine"><label for="provider">Agent</label><select id="provider"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="gemini">Gemini CLI</option></select></div>
+      <button id="run" class="primary wide">Run agent…</button>
+      <p class="fine" id="agentNote">We used Astra 6.3 at extra-high effort. Results can vary by model and effort.</p>
+      <details id="manual">
+        <summary>Export task for a chat or CLI</summary>
+        <p class="fine">Attach the task to your coding agent and open its draft here. No terminal required.</p>
+        <label id="includeLabel" hidden><input type="checkbox" id="includeFile">Include my original GeoTIFF</label>
+        <button id="buildTask" class="secondary wide">Download agent task</button>
+      </details>
+      <button id="resetArea" class="quiet wide">Choose another area</button>
     </section>
     <section id="handoff" hidden>
       <h2>Give the ZIP to your agent</h2>
@@ -89,7 +110,7 @@
       <button id="editBrief" class="secondary wide">Edit task</button>
     </section>
     <div class="between" id="learn">
-      <button id="setup">Agent setup</button>
+      <button id="setup">Connect agent</button>
       <a href="https://github.com/nlebovits/osm-tandem/blob/main/SKILL.md" target="_blank" rel="noopener">Methodology ↗</a>
     </div>
   </div>
@@ -114,7 +135,6 @@
         <div><strong id="draftCount"></strong><small id="draftName">Draft outlines</small></div>
         <div id="uncStat"><strong id="uncCount"></strong><small>Uncertain</small></div>
       </div>
-      <div class="line"></div>
       <p id="refSource" class="origin"></p>
       <p id="draftSource" class="origin"></p>
       <p id="description"></p>
@@ -122,7 +142,18 @@
         <button id="flagged"></button>
         <button id="help">Help</button>
       </div>
-      <button id="newTask" class="secondary wide">Map a new area</button>
+
+    </section>
+    <section id="queue" aria-label="Review queue">
+      <div class="between count">
+        <span>Reviewed</span><strong id="progress"></strong>
+      </div>
+      <progress id="done" aria-label="Reviewed footprints" value="0" max="1"></progress>
+      <div class="row">
+        <select id="filter" aria-label="Review filter"><option value="pending">Pending</option><option value="flagged">Flagged</option><option value="accepted">Approved</option><option value="rejected">Rejected</option><option value="all">All outlines</option></select>
+        <button id="prev" title="Previous roof" aria-label="Previous roof"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+        <button id="next" aria-label="Next roof" title="Next roof">Next<svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
+      </div>
     </section>
     <section id="inspection" hidden>
       <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
@@ -157,10 +188,14 @@
 </div>
 <div id="layerPanel" class="surface" popover>
   <h3>Map layers</h3>
-  <button id="chooseBackground">Choose imagery…</button>
+  <label id="footprintsRow"><input type="checkbox" id="footprints" checked>Show footprints</label>
   <label><input type="checkbox" id="frame" checked>Show boundary</label>
   <div class="line"></div>
-  <button id="addRef">Add reference GeoJSON</button>
+  <button id="chooseBackground">Change imagery…</button>
+  <button id="layerFile">Open GeoTIFF…</button>
+  <button id="layerURL">Add imagery URL…</button>
+  <button id="addRef">Import reference GeoJSON…</button>
+  <button id="layerBoundary">Import boundary…</button>
   <button id="flights">Find aerial imagery</button>
   <a id="editorLink" href="https://www.openstreetmap.org" target="_blank" rel="noopener">Inspect this location in iD</a>
 </div>
@@ -170,19 +205,6 @@
     <span id="refLabel"></span><span id="draftLabel">Draft</span><span id="uncLabel">Uncertain</span>
     <span id="approvedLabel" hidden>Approved</span><span id="rejectedLabel" hidden>Rejected</span>
   </div>
-  <section id="queue" class="surface" aria-label="Review queue">
-    <button id="next" aria-label="Next roof" title="Next roof"><svg viewBox="0 0 24 24"><path d="M6 4.5 19 12 6 19.5Z"/></svg></button>
-    <div id="counter"><div class="kicker">Reviewed</div><div id="progress"></div></div>
-    <div id="track">
-      <svg id="chart" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true"><path id="profile"/></svg>
-      <input id="scrub" type="range" min="1" value="1" max="1" step="1" aria-label="Select roof in filtered queue">
-      <div id="ticks"></div>
-    </div>
-    <div class="row">
-      <button id="prev" title="Previous roof" aria-label="Previous roof"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
-      <select id="filter" aria-label="Review filter"><option value="pending">Pending</option><option value="flagged">Flagged</option><option value="accepted">Approved</option><option value="rejected">Rejected</option><option value="all">All outlines</option></select>
-    </div>
-  </section>
   <section id="tip" class="surface" hidden><span></span><button id="cancel">Cancel</button><button id="finish" class="primary">Finish</button></section>
 </div>
 <div id="sourceStatus" role="status" hidden></div>

@@ -1,4 +1,6 @@
 import {connect,philadelphia} from './imagery.js';
+import {agentDialog} from './agent.js';
+const home={point:[-57.96140737,-34.97559045],name:'Los Hornos, La Plata, Argentina'};
 import { ReviewMap, valid, rings, areaM2, xy } from './map.js';
 import { sample, prompt, covered, sizeLabel, catalogURL, checkArea, makeTask } from './task.js';
 const $=id=>document.getElementById(id);
@@ -92,14 +94,14 @@ function normalize(input,name) {
 function openData(data,entry=null,plan=false) {
   if((changed||map.points.length)&&!confirm('Discard unsaved changes and open a different map?'))return;
   planning=plan;
-  searchID++;
+  stopSearch();
   document.body.classList.toggle('planning',planning);
   $('project').hidden=!planning;
   $('open').textContent=planning?'Open draft':'Open';
   $('open').title=planning?'Open a returned draft or saved session':'Open or start a project';
   document.title=planning?'OSM Tandem · Map an area':'OSM Tandem · Footprint review';
   db=data;current=null;resumeAfter=null;dirty(false);undo=[];tagsDirty=false;
-  $('undo').disabled=true;$('filter').value='pending';$('frame').checked=true;
+  $('undo').disabled=true;$('filter').value='pending';$('frame').checked=$('footprints').checked=true;
   const place=db.study?({
     rosario:'Rosario, Argentina',pergamino:'Pergamino, Argentina',
     'los-hornos':'La Plata, Argentina','papa-francisco':'Merlo, Argentina',argentina:'Argentina'
@@ -125,6 +127,7 @@ function openData(data,entry=null,plan=false) {
   message('');
   map.tool='select';
   map.load(db,entry);
+  if(!db.study&&!db.photo&&!planning)map.setBase('esri');
   overviewMode=map.mode;
   layers();
   tool('select');
@@ -149,8 +152,8 @@ function comparison(r,i){
       const drone=db.credit?.includes('OpenAerialMap');
       const tab=(drone?'Drone ':'Aerial ')+number;
       return {tab,name:tab+' · AI trace',photo:drone?'open drone':'IGN aerial',origin:drone
-        ?'AI agents traced high-resolution drone imagery from OpenAerialMap.'
-        :'AI agents traced high-resolution aerial photography from IGN Argentina.'};
+        ?'AI trace · OpenAerialMap drone'
+        :'AI trace · IGN aerial photo'};
     }
     if(/^Standard [12]$/.test(name))return {name:'Satellite '+number+' · Original instructions',tab:name,origin:'AI traces from Esri satellite imagery using the original instructions.'};
     if(/^Before [12]$/.test(name))return {name:'Satellite '+number+' · Before review',tab:'Before '+number,origin:'AI traces from Esri satellite imagery before historical review.'};
@@ -166,14 +169,20 @@ function sources(active){
     :db.study==='rosario'?'OSM uses the 2022 IGN photo. The AI draft uses a current Esri preview, which may differ from 2024.'
     :map.autoSource&&active?.photo?'Swipe compares the '+(active.tab.startsWith('Drone')?'drone':'aerial')+' photo with the coarser Esri image. Overlay uses Esri.'
     :map.autoSource?'Both passes used Esri satellite imagery.':db.description||'';
+
   $('refName').textContent=active?short(active.name.split(' · ')[0],18):'';
-  $('draftName').textContent=draft;
+  $('draftName').textContent=draftTab;
   $('refLabel').dataset.name=active?.tab||'';
   $('draftLabel').dataset.name=map.autoSource&&map.base==='local'&&active?.photo?'Esri satellite':draftTab;
   $('refSource').hidden=!active;
   $('refSource').textContent=active?.origin||'';
-  $('draftSource').textContent=db.study?'AI agents traced the draft on '+date+' Esri satellite imagery.':db.source||'Editable draft';
+  $('draftSource').textContent=db.study?'AI trace · Esri satellite '+date:db.source||'Editable draft';
+  const evidence=db.evidence;
   $('description').textContent=description;
+  if(evidence&&Array.isArray(evidence.history)){
+    const dates=evidence.history.join(', ')||'none reported';
+    $('description').textContent='History · '+dates+'\nNDVI · '+(evidence.ndviDate||'none reported')+'\n'+(db.description||'');
+  }
   $('refView').textContent=active?.tab||'Comparison';
   $('refView').title='Show only the comparison outlines. '+(active?.origin||'');
   $('draftView').textContent=draftTab;
@@ -181,7 +190,7 @@ function sources(active){
 }
 function selectLayer(i){
   map.layer=i;
-  if(map.mode==='draft'||map.mode==='photo')map.mode='swipe';
+  if(map.mode==='draft')map.mode='swipe';
   layers();
 }
 function layers(){
@@ -261,33 +270,10 @@ function record(f) {
   const features=db.draft.features,i=features.indexOf(f),old=structuredClone(f);
   checkpoint(()=>{features[i]=old;current=old});
 }
-// Each bar shows the footprint area of one roof in the filtered review queue.
-// Pool adjacent bars at low zoom so even large projects have a bounded SVG.
 const areas = new WeakMap();
 function area(g){
   if(!areas.has(g))areas.set(g,areaM2(g));
   return areas.get(g);
-}
-function drawProfile(items){
-  const n=items.length;
-  const bins=Math.min(100,n);
-  const values=Array(bins).fill(0);
-  for(const [i,f] of items.entries()){
-    const k=Math.floor(i*bins/n);
-    values[k]=Math.max(values[k],area(f.geometry));
-  }
-  const max=Math.max(1,...values),dx=320/Math.max(1,bins);
-  const bars=values.map((v,i)=>{
-    const h=Math.max(1,Math.round(22*v/max));
-    return 'M'+(i*dx).toFixed(2)+' 24v-'+h+'h'+(dx*.78).toFixed(2)+'v'+h+'z';
-  });
-  $('profile').setAttribute('d',bars.join(''));
-  $('ticks').replaceChildren();
-  if(!n){el('span','No matches',$('ticks'));return}
-  const ticks=Math.min(n,5);
-  for(let i=0;i<ticks;i++){
-    el('span',fmt(1+Math.round(i*(n-1)/Math.max(ticks-1,1))),$('ticks'));
-  }
 }
 function progress(){
   const all=db.draft.features;
@@ -302,21 +288,15 @@ function progress(){
   $('flagged').title='Review uncertain outlines';
   $('approvedLabel').dataset.count=approved;
   $('rejectedLabel').dataset.count=rejected;
-  const items=all.filter(matches);
-  if(items.length!==queue.length||!items.length||items.some((f,i)=>f!==queue[i])){
-    drawProfile(items);
-  }
-  queue=items;
-  const index=queue.indexOf(current);
-  const scrub=$('scrub');
-  scrub.max=Math.max(1,queue.length);
-  scrub.value=Math.max(index+1,1);
-  scrub.style.setProperty('--percent',Math.max(index,0)/Math.max(queue.length-1,1)*100+'%');
-  scrub.setAttribute('aria-valuetext',index<0?'Select a roof':(index+1)+' of '+queue.length+', '+current.id);
-  scrub.disabled=$('next').disabled=$('prev').disabled=!queue.length;
+  $('done').max=Math.max(1,all.length);
+  $('done').value=approved+rejected;
+  queue=all.filter(matches);
+  $('next').disabled=$('prev').disabled=!queue.length;
+  $('next').firstChild.textContent=queue.length?'Next':'None';
+  $('next').ariaLabel=queue.length?'Next roof':'No roofs in this filter';
   $('next').title=queue.length?'Next roof':'No roofs in this filter';
   $('queue').hidden=map.tool!=='select'||!all.length;
-  if(!planning&&!all.length&&map.tool==='select')message('Draw a roof or export the boundary to prepare a mapping job.');
+  if(!planning&&!all.length&&map.tool==='select')message('No outlines. Check the imagery and use Draw roof to add buildings.');
   if(all.length && approved+rejected===all.length && !current)message('Review complete. Use Export to save the approved outlines.');
 }
 function matches(f){
@@ -337,6 +317,7 @@ function pick(f,focus=false){
   if(!flush())return;
   if(map.tool!=='select')tool('select');
   if(planning)return;
+  if(f)$('footprints').checked=true;
   if(f&&!current){overviewMode=map.mode;message('')}
   current=f??null;resumeAfter=null;
   if(focus||current)$('scroll').scrollTop=0;
@@ -421,6 +402,7 @@ function tool(t){
   $('tip').hidden=t==='select';
   $('queue').hidden=t!=='select'||!db.draft.features.length;
   if(t!=='select')collapse(true);
+  if(t==='trace')$('footprints').checked=true;
   $('tip').querySelector('span').textContent=(t==='area'?'Boundary':'Roof')+' · Click corners, then Finish.';
   map.el.style.cursor=t==='select'?'grab':'crosshair';
   if(t!=='select'){current=null;map.mode='draft';layers();panel()}
@@ -511,6 +493,9 @@ function setMap(name){
   if(!planning)layers();
   map.draw();
 }
+function useFile(){
+  $('orthoFile').value='';$('orthoFile').click();
+}
 function imageryMenu(){
   modal('Choose imagery');
   const use=name=>{$('dialog').close();setMap(name)};
@@ -518,13 +503,16 @@ function imageryMenu(){
   item('Esri World Imagery',()=>use('esri'),'Current imagery for selecting an area and reviewing edits.');
   item('OpenStreetMap streets',()=>use('osm'),'Street map for orientation.');
   if(map.raster)item('Return to '+map.raster.info.title,()=>use('raster'));
-  item('Use a local orthophoto',()=>{
-    $('orthoFile').value='';$('orthoFile').click();
-  },'Open an 8-bit RGB GeoTIFF on this device. The file stays local.');
-  el('h3','Remote imagery');
-  el('p','Use a public STAC catalog, collection, item or cloud optimized GeoTIFF.');
+  item('Open GeoTIFF',useFile,'Choose a local 8-bit RGB orthophoto.');
+  item('Add imagery URL',remoteMenu,'Open a cloud optimized GeoTIFF or a STAC catalog.');
+  if(planning&&!db.boundary)item('Try the Pergamino drone photo',()=>startArea({demo:true}),'OpenAerialMap · 1 Aug 2022 · includes a sample for tracing.');
+}
+function remoteMenu(){
+  modal('Add imagery URL');
+  el('p','Paste a public HTTPS link to a cloud optimized GeoTIFF or a STAC catalog, collection or item.');
   const url=el('input','');url.placeholder='https://…/catalog.json';url.ariaLabel='Imagery URL';
-  const go=()=>{if(url.value.trim())openImagery(url.value.trim())};
+  url.focus();
+  const go=()=>{if(url.value.trim())openImagery(url.value.trim());else url.focus()};
   url.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
   item('Connect to imagery',go);
   item('Try Philadelphia aerial imagery',()=>openImagery(philadelphia),'Source Cooperative · 2024 and 2025');
@@ -565,18 +553,29 @@ async function openImagery(input,root){
 }
 $('orthoFile').onchange=e=>{const f=e.target.files[0];if(f)openImagery(f)};
 button('pickSource',imageryMenu);
+button('localFile',useFile);
+button('remoteURL',remoteMenu);
+button('layerFile',()=>{$('layerPanel').hidePopover();useFile()});
+button('layerURL',()=>{$('layerPanel').hidePopover();remoteMenu()});
+button('layerBoundary',()=>{$('layerPanel').hidePopover();file('boundary')});
+button('aerialSearch',flights);
 button('chooseSource',imageryMenu);
 button('chooseBackground',()=>{$('layerPanel').hidePopover();imageryMenu()});
 for(const k of ['attribution','captured','includeFile'])$(k).oninput=()=>dirty(true);
-async function requestSource(area){
-  if(map.base==='esri')return {imagery:{kind:'editor',title:'Esri World Imagery',usage:'Viewed in the editor. No imagery files included.'}};
+async function requestSource(area,attach=false){
+  if(map.base==='esri'){
+    const view=await map.currentView(area).catch(()=>null);
+    if(view)return view;
+    message('Current view unavailable. The agent will check other sources.');
+    return {imagery:{kind:'editor',title:'Esri World Imagery',usage:'No crop available. Check current Esri and other imagery sources.'}};
+  }
   if(map.base!=='raster')return {};
   const layer=map.raster;
   const imagery=await layer.task(area);
   if(layer.file){
     imagery.date=$('captured').value||null;
     imagery.credit=$('attribution').value.trim();
-    imagery.attached=$('includeFile').checked;
+    imagery.attached=attach||$('includeFile').checked;
     if(imagery.attached&&layer.file.size>2000000000)throw Error('Attach this large file separately or crop it to the neighborhood first.');
     if(imagery.attached)return {imagery,file:layer.file};
   }
@@ -594,15 +593,16 @@ function planStep(n){
     if(n===i)li.setAttribute('aria-current','step');
     else li.removeAttribute('aria-current');
   }
-  $('phase').textContent=['Choose a boundary','Agent task','Review the draft'][n];
+  $('phase').textContent=['New project','Agent task','Review the draft'][n];
   if(n===1){
     $('size').textContent='≈ '+sizeLabel(db.boundary);
     const layer=map.base==='raster'?map.raster:null;
-    $('photoDetails').hidden=!layer?.file;
+    $('photoDetails').hidden=$('includeLabel').hidden=!layer?.file;
     $('instructions').placeholder=withPhoto()?'Run two independent passes. Flag tin roofs under trees.':'Use imagery from 2023. Run two passes. Flag roofs under trees.';
-    $('coverage').textContent=layer?.file?'Attach the original GeoTIFF to your agent or include it below.':layer?'The task links to '+layer.info.title+' for this area. Check coverage and usage rights.':withPhoto()
-      ?'This task includes the open drone photo shown here, captured on 1 Aug 2022.'
-      :map.base==='esri'?'Esri is the editor background. The task includes your boundary. The agent will need suitable imagery to trace.':'Your agent will look for suitable imagery. You can also give it a dated RGB GeoTIFF.';
+    $('coverage').textContent=layer?.file?'Local imagery · '+layer.info.title
+      :layer?'Using '+layer.info.title+'. Check coverage and permissions.'
+      :withPhoto()?'Pergamino · OpenAerialMap drone photo from 1 Aug 2022.'
+      :map.base==='esri'?'The agent compares the current Esri view with other available imagery.':'Your agent will check available imagery for this area.';
   }
   if(n===2){
     $('copyPrompt').textContent='Copy prompt';
@@ -612,14 +612,42 @@ function planStep(n){
   $('project').scrollTop=0;
 }
 function withPhoto(){
-  return db.photo===sample&&map.base==='local'&&covered(db.boundary);
+  return !!db.boundary&&db.photo===sample&&map.base==='local'&&covered(db.boundary);
 }
-function startArea({boundary,point,name,blank}={}){
+function evidenceFiles(){
+  const files=[];
+  for(const kind of ['history','ndvi']){
+    const dates=$(kind+'Dates').querySelectorAll('input');
+    for(const [i,blob] of Array.from($(kind+'File').files).entries()){
+      if(!dates[i]?.value)throw Error('Add the capture date for '+blob.name+'.');
+      files.push({blob,kind,date:dates[i].value});
+    }
+  }
+  return files;
+}
+function clearEvidence(){
+  for(const k of ['history','ndvi']){
+    $(k+'File').value='';$(k+'Dates').replaceChildren();
+  }
+  $('clearEvidence').hidden=true;
+}
+button('clearEvidence',()=>{clearEvidence();dirty(true)});
+for(const k of ['history','ndvi'])$(k+'File').onchange=e=>{
+  const list=$(k+'Dates');list.replaceChildren();
+  for(const blob of e.target.files){
+    const row=el('label',blob.name,list);
+    const input=el('input','',row);input.type='date';input.required=true;
+    input.value=blob.name.match(/\d{4}-\d\d-\d\d/)?.[0]||'';
+  }
+  $('clearEvidence').hidden=false;dirty(true);
+};
+function startArea({boundary,point,name,blank,demo}={}){
+  if(!boundary&&!point&&!blank&&!demo){point=home.point;name=home.name}
   if(!flush())return;
   // Keep the mapper's chosen imagery when a GeoJSON supplies the boundary.
   const previous=boundary&&planning?map.base:null;
   const raster=previous==='raster'?map.raster:null;
-  const local=boundary?previous==='local'&&db.photo===sample&&covered(boundary):!point&&!blank;
+  const local=demo||boundary&&previous==='local'&&db.photo===sample&&covered(boundary);
   const d={name:name||'New mapping area',draft:fc([]),references:[],boundary};
   if(local){
     d.photo=sample;
@@ -629,6 +657,8 @@ function startArea({boundary,point,name,blank}={}){
   openData(d,null,true);
   if(db!==d)return;
   $('place').value=$('instructions').value='';
+  $('manual').open=$('evidenceFiles').open=false;
+  clearEvidence();
   $('search').reset();
   $('results').replaceChildren();
   $('eyebrow').textContent=local?'Pergamino, Argentina   /   1 Aug 2022':short(name||'Imported boundary',38);
@@ -656,44 +686,96 @@ function goToPlace(point,name){
     setMap('raster');map.fly(xy(point),2,false);
   }else startArea({point,name});
 }
+// Keep a local result for the pilot area even when the index misses it.
+const bookmarks=[
+  {...home,name:'Ex Club Planeadores, Los Hornos, La Plata, Argentina',also:'ex club de planeadores club ex planeadores los hornos buenos aires argentina'},
+  {point:[-57.9545,-34.9214],name:'La Plata, Buenos Aires, Argentina'}
+];
+const fold=q=>q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const placeCache=new Map();
-let searchID=0;
-$('search').onsubmit=async e=>{
-  e.preventDefault();
-  const q=$('place').value.trim(),dest=$('results'),id=++searchID;
+let searchID=0,searchTimer,request,lastSearch=0;
+function stopSearch(){
+  clearTimeout(searchTimer);
+  request?.abort();request=null;
+  searchID++;
+}
+function places(submit=false){
+  stopSearch();
+  const q=$('place').value.trim(),dest=$('results'),id=searchID;
   dest.replaceChildren();
-  if(!q)return;
+  if(!q||!planning)return;
+  const show=({name,point})=>{
+    if(!Array.isArray(point)||!point.every(Number.isFinite)||Math.abs(point[0])>180||point[1]<-80||point[1]>84)return;
+    const b=el('button',name,dest);
+    b.type='button';b.onclick=()=>{stopSearch();goToPlace(point,name)};
+  };
   try{
     const point=coordinates(q);
-    if(point)return goToPlace(point,point.slice().reverse().map(v=>v.toFixed(5)).join(', '));
-    if(/^https?:|^[\d\s.,+;-]+$/i.test(q))throw Error('Enter latitude, longitude or a map link with coordinates.');
-    dest.textContent='Finding places…';
-    let rows;
+    if(point){
+      const name=point.slice().reverse().map(v=>v.toFixed(5)).join(', ');
+      return submit?goToPlace(point,name):show({point,name});
+    }
+    if(/^https?:|^[\d\s.,+;-]+$/i.test(q)){
+      if(submit)dest.textContent='Enter latitude, longitude or a map link with coordinates.';
+      return;
+    }
+  }catch(e){if(submit)dest.textContent=e.message;return}
+  const key=fold(q);
+  if(!key||!submit&&key.length<3)return;
+  const found=bookmarks.filter(entry=>key.split(' ').every(t=>fold(entry.name+' '+(entry.also||'')).split(' ').some(w=>w.startsWith(t))));
+  for(const entry of found.sort((a,b)=>+fold(b.name).startsWith(key)- +fold(a.name).startsWith(key)))show(entry);
+  const local=dest.childElementCount;
+  const lookup=async()=>{
+    if(id!==searchID)return;
+    if(!local)dest.textContent='Finding places…';
     try{
-      if(!placeCache.has(q))placeCache.set(q,get('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q)));
-      const response=await placeCache.get(q);
-      rows=response.features;
-    }catch{placeCache.delete(q);throw Error('Place search is unavailable. Paste latitude, longitude or import a GeoJSON boundary.')}
-    if(id!==searchID||!planning)return;
-    dest.replaceChildren();
-    for(const result of rows){
-      const p=result.properties, point=result.geometry.coordinates;
-      if(Math.abs(point[0])>180||point[1]<-80||point[1]>84)continue;
-      const name=[...new Set([p.name,p.city,p.state,p.country].filter(Boolean))].join(', ');
-      el('button',name,dest).onclick=()=>goToPlace(point,name);
+      let rows=placeCache.get(key);
+      if(!rows){
+        lastSearch=Date.now();
+        request=new AbortController();
+        const response=await fetch('https://photon.komoot.io/api/?limit=5&q='+encodeURIComponent(q),{signal:request.signal,credentials:'omit'});
+        if(!response.ok)throw Error();
+        rows=(await response.json()).features;
+        if(!Array.isArray(rows))throw Error();
+        if(placeCache.size>=60)placeCache.delete(placeCache.keys().next().value);
+        placeCache.set(key,rows);
+      }
+      if(id!==searchID||!planning)return;
+      if(!local)dest.replaceChildren();
+      const names=new Set(Array.from(dest.children,b=>fold(b.textContent)));
+      for(const result of rows){
+        const p=result.properties;
+        const name=[...new Set([p.name,p.district,p.city,p.state,p.country].filter(Boolean))].join(', ');
+        if(!name||names.has(fold(name)))continue;
+        names.add(fold(name));show({name,point:result.geometry.coordinates});
+      }
+      if(!dest.childElementCount)dest.textContent='No matches. Try a nearby place or paste coordinates.';
+      else if(rows.length){
+        const link=el('a','Photon · © OpenStreetMap contributors',dest);
+        link.href='https://www.openstreetmap.org/copyright';link.target='_blank';link.rel='noopener';
+      }
+    }catch{
+      if(id===searchID&&!local)dest.textContent='Search unavailable. Paste coordinates or import GeoJSON.';
     }
-    if(!dest.childElementCount)dest.textContent='No matches. Try a nearby place or latitude, longitude.';
-    else{
-      const link=el('a','Photon · © OpenStreetMap contributors',dest);
-      link.href='https://www.openstreetmap.org/copyright';link.target='_blank';link.rel='noopener';
-    }
-  }catch(err){if(id===searchID)dest.textContent=err.message}
+  };
+  searchTimer=setTimeout(lookup,placeCache.has(key)?0:Math.max(submit?0:550,lastSearch+1000-Date.now()));
+}
+$('search').onsubmit=e=>{e.preventDefault();places(true)};
+$('place').oninput=e=>{if(!e.isComposing)places()};
+$('place').onkeydown=e=>{
+  if(e.key==='ArrowDown'&&$('results').firstElementChild){e.preventDefault();$('results').firstElementChild.focus()}
+  if(e.key==='Escape'){stopSearch();$('results').replaceChildren()}
 };
-$('place').oninput=()=>{searchID++;$('results').replaceChildren()};
 button('foldProject',()=>foldProject(!$('projectBody').hidden));
-button('draw',()=>tool('area'));
+button('draw',()=>{stopSearch();$('results').replaceChildren();tool('area')});
 button('redraw',()=>tool('area'));
-button('resetArea',()=>startArea());
+button('resetArea',()=>{
+  const raster=map.base==='raster'?map.raster:null;
+  const view=map.center,scale=map.scale;
+  if(map.base==='local')return startArea({demo:true});
+  startArea({point:map.coords(),name:db.name});
+  if(!db.boundary){if(raster){map.raster=raster;setMap('raster')}map.fly(view,scale,false)}
+});
 button('newTask',()=>startArea());
 button('importArea',()=>file('boundary'));
 button('openResult',()=>file('open'));
@@ -705,7 +787,7 @@ button('buildTask',async()=>{
   $('buildTask').textContent='Preparing ZIP…';
   $('instructions').readOnly=true;
   try{
-    const source=await requestSource(area);
+    const source=await requestSource(area);source.evidence=evidenceFiles();
     const bytes=await makeTask(area,$('instructions').value,withPhoto(),source);
     if(!planning||db.boundary!==area||map.tool!=='select')return;
     download('tandem-task.zip',bytes,'application/zip');
@@ -735,39 +817,28 @@ function githubLinks(){
     a.target='_blank';a.rel='noopener';
   }
 }
-button('setup',()=>{
-  modal('Use your own agent');
-  el('p','Use a coding agent that can inspect images, read files and run Python 3.11 or later. No account connection to Tandem is needed.');
-  el('h3','1. Choose an area');
-  el('p','Search for a place or paste latitude and longitude. Choose Imagery for Esri, a local orthophoto or a remote catalog. Draw the corners and choose Finish, or import a GeoJSON boundary.');
-  el('h3','2. Give the agent the task');
-  el('p','Add local context, a target date or preferred settings. Download the ZIP. In a chat, attach it and paste the prompt. In a terminal or IDE, unzip it and start the agent in that folder with the same prompt.');
-  el('p','The lead agent uses SKILL.md to divide the area, coordinate tracers and review their work. If it cannot delegate, it runs the passes in sequence. It needs access to suitable imagery or a dated RGB GeoTIFF from you.');
-  el('h3','3. Review the result');
-  el('p','Open reviewed.tandem.json to check, reshape and approve each outline. Export GeoJSON for your mapping editor. Tandem does not upload to OpenStreetMap.');
-  el('h3','Install from GitHub');
-  el('p','Optional for repeat use. Run the command once in a terminal, then start a new agent session. The ZIP also works on its own.');
-  const tabs=el('div','');tabs.id='installTabs';
-  const cmd=el('pre','');cmd.id='setupCommand';
-  const copy=el('button','Copy install command');copy.className='wide secondary';
-  const options={'Codex':'.agents','Claude Code':'.claude'};
-  for(const [agent,root] of Object.entries(options)){
-    const tab=el('button',agent,tabs);
-    tab.onclick=()=>{
-      for(const b of tabs.children)b.setAttribute('aria-pressed',String(tab===b));
-      cmd.textContent='git clone --depth 1 https://github.com/nlebovits/osm-tandem.git "$HOME/'+root+'/skills/osm-tandem"';
-      copy.textContent='Copy install command';
-    };
-  }
-  tabs.firstChild.click();
-  copy.onclick=async()=>{
-    try{await navigator.clipboard.writeText(cmd.textContent);copy.textContent='Command copied'}
-    catch{copy.textContent='Select the command above to copy it'}
-  };
-  el('h3','Customize the method');
-  el('p','Edit SKILL.md inside a task or fork the repository to change the defaults for your team.');
-  githubLinks();
-});
+function configure(run){
+  agentDialog({
+    modal,el,run,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
+    task:async()=>{
+      const evidence=evidenceFiles(), area=db.boundary;
+      const source=await requestSource(area,true);
+      return makeTask(area,$('instructions').value,withPhoto(),{...source,evidence});
+    },
+    receive:result=>{
+      const draft=normalize(result,'Agent draft');
+      draft.boundary=db.boundary;
+      delete draft.study;
+      for(const f of draft.draft.features)f.properties.status='pending';
+      const raster=map.base==='raster'?map.raster:null;
+      dirty(false);openData(draft);
+      if(raster&&!draft.photo){map.raster=raster;setMap('raster')}
+      collapse(false);dirty(true);if(draft.draft.features.length)message(fmt(draft.draft.features.length)+' footprints ready for review.');
+    }
+  });
+}
+button('run',()=>configure(true));
+button('setup',()=>configure(false));
 function openMenu(){
   if(!flush())return;
   if(planning)return file('open');
@@ -791,7 +862,8 @@ async function flights(){
       for(const row of result.features){
         const p=row.properties;
         const href='https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/'+encodeURIComponent(row.id);
-        const a=el('a',p.title||row.id,dest);a.href=href;a.target='_blank';a.rel='noopener';
+        const a=el('button','Use '+(p.title||row.id),dest);a.className='item';
+        a.onclick=()=>openImagery(href);
         el('p',[(p.start_datetime||p.datetime||'date unknown').slice(0,10),p.gsd?Math.round(p.gsd*100)+' cm':'',p.license].filter(Boolean).join(' · '),dest);
       }
     }catch(e){dest.textContent='The catalog could not be reached. Try the direct query or the local catalog script.'}
@@ -839,20 +911,6 @@ document.addEventListener('fullscreenchange',()=>{
   $('fullscreen').setAttribute('aria-label',text);
 });
 compact.addEventListener('change',()=>collapse(compact.matches&&!current));
-$('scrub').oninput=e=>{
-  const roof=queue[Number(e.target.value)-1];
-  if(roof)pick(roof,true);
-};
-$('scrub').onpointerup=()=>{
-  const roof=queue[Number($('scrub').value)-1];
-  if(roof && roof!==current)pick(roof,true);
-};
-$('track').onpointermove=e=>{
-  const box=$('track').getBoundingClientRect();
-  const i=Math.round((e.clientX-box.left)/box.width*(queue.length-1));
-  const f=queue[i];
-  $('track').title=f?'Roof '+f.id+' · '+area(f.geometry).toFixed(1)+' m²':'';
-};
 button('examples',()=>{if(flush())catalog()});button('open',openMenu);
 button('save',save);button('export',exportMenu);button('close',()=>$('dialog').close());
 button('flights',()=>{$('layerPanel').hidePopover();flights()});
@@ -864,12 +922,12 @@ button('undo',undoLast);button('finish',finish);button('cancel',()=>tool('select
 for(const k of ['trace','select','area'])button(k,()=>tool(k));
 for(const b of $('mode').children)b.onclick=()=>{
   if(map.tool!=='select')return message('Finish or cancel the current drawing first.');
-  if(map.autoSource&&['draft','ref','swipe','photo'].includes(b.dataset.view))setMap('local');
+  if(map.autoSource)setMap('local');
   map.mode=b.dataset.view;map.draw();
 };
 $('layer').onchange=e=>selectLayer(+e.target.value);
 $('filter').onchange=()=>{resumeAfter=null;progress();next()};
-$('frame').onchange=()=>map.draw();
+$('frame').onchange=$('footprints').onchange=()=>map.draw();
 $('flag').onchange=e=>{if(!flush())return;record(current);current.properties.uncertain=e.target.checked;current.properties.status='pending';panel()};
 $('notes').onchange=flush;
 $('tags').onfocusout=e=>{if(!$('tags').contains(e.relatedTarget))flush()};
@@ -902,10 +960,10 @@ function showStep(n){
       el('p','Right · '+right,copy).className='origin';
     }else{
       el('p',$('draftSource').textContent,copy).className='origin';
-      el('p','Add a comparison file under Layers → Add reference GeoJSON to see two sets of outlines side by side.',copy);
+      el('p','Add a comparison file under Layers → Import reference GeoJSON to see two sets of outlines side by side.',copy);
     }
   }else if(n===2){
-    el('p','Select a draft outline or use the gold arrow below. Drag corners to adjust the shape, then approve or reject it.',copy);
+    el('p','Select a draft outline or choose Next in Footprint review. Drag corners to adjust the shape, then approve or reject it.',copy);
     el('p','Return to queue leaves the roof pending so you can come back to it.',copy);
   }else{
     el('p','Edits stay in this tab. Save work downloads a JSON session with the photo, outlines, tags and decisions. Use Open to resume.',copy);
@@ -948,12 +1006,11 @@ button('help',()=>{
   if(db.description)el('p',db.description);
   el('h3','Review and edit');
   el('p','Dashed outlines need attention. Return to queue keeps a roof pending. To reopen an approved or rejected roof, select it and choose Mark pending.');
-  el('p','The gold button steps to the next roof. Drag the slider or use its arrow keys to visit a roof in the filtered queue. Taller bars indicate larger roof areas. On large maps a bar shows the largest roof in a group.');
-  el('p','Drag corner handles, insert a point with a midpoint or right-click a corner to remove it. To split or merge, reject the old outlines and draw replacements. Changes return a roof to pending. Blue means approved and red means rejected.');
-  el('p','Choose Map a new area to draw or import a boundary. Give the downloaded task to your agent and open its reviewed.tandem.json here. Add a comparison GeoJSON under Layers.');
+  el('p','Use Next, Previous or the arrow keys to move through the filter. Reviewed counts approved and rejected roofs. Layers lets you hide footprints without switching imagery.');
+  el('p','Choose New area to draw or import a boundary. Run an agent here or exchange a ZIP and draft with a chat agent.');
   githubLinks();
   el('h3','Save and resume');
-  el('p','Edits live in this tab. Save work downloads a JSON session with the photo, outlines, tags, notes and decisions. Reopen it with Open. Export downloads GeoJSON for GIS tools. The browser does not run agents or send edits to OSM.');
+  el('p','Edits live in this tab. Save work downloads a JSON session with the photo, outlines, tags, notes and decisions. Reopen it with Open. Export downloads GeoJSON for GIS tools. Tandem never sends edits to OSM.');
 });
 window.addEventListener('beforeunload',e=>{
   if(changed||tagsDirty||map.points.length||current&&$('notes').value!==(current.properties.reviewNote||'')){e.preventDefault();e.returnValue=''}
