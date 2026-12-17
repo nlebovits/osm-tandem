@@ -44,7 +44,7 @@ export class ReviewMap {
     this.actions=actions;
     this.el=$('map'); this.ctx=this.el.getContext('2d');
     this.center=[0,0];this.scale=1;this.split=.5;this.cache=new Map();
-    this.tool='select';this.points=[];this.streets=false;
+    this.tool='select';this.points=[];this.base='local';this.networkBusy=0;this.targets=new Map();
     this.photo=null;this.selection=null;this.pointers=new Map();
     new ResizeObserver(()=>this.resize()).observe($('stage'));
     this.resize();this.events();
@@ -61,14 +61,17 @@ export class ReviewMap {
   load(data,entry) {
     this.stop();
     this.data=data;
+    this.startPoint=null;this.tileError=false;
     this.photo=null;
     this.selection=null;
     this.points=[];
     this.context=[];
     this.mode=data.references.length?'swipe':'draft';
     this.layer=0;
-    this.streets=false;
-    $('streets').checked=false;
+    this.setBase('local');
+    this.autoSource=!!(data.photo&&['pergamino','argentina','rosario'].includes(data.study));
+    this.aerialRef=this.autoSource&&data.study!=='rosario';
+    this.raster=null;
     if(data.photo){
       const image=new Image();
       image.onload=()=>this.draw();
@@ -144,7 +147,20 @@ export class ReviewMap {
     for(const geom of geoms)for(const ring of rings(geom))for(const p of ring) {
       const [x,y]=xy(p);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y);
     }
-    if(!isFinite(a))return this.draw();
+    if(!isFinite(a)){
+      if(this.raster&&this.base==='raster'){
+        const [w,s,e,n]=this.raster.bbox;
+        const [l,b]=xy([w,s]),[r,t]=xy([e,n]);
+        const scale=Math.min(35,this.w/(r-l),this.h/(b-t))*.84;
+        this.fly(xy(this.raster.focus),this.raster.items.length>1?Math.max(scale,1.3):scale,animate);
+      }else if(this.startPoint)this.fly(xy(this.startPoint),1.25,animate);
+      else if(this.data.photo){
+        const [p,q,r]=this.data.photo.corners.map(xy);
+        this.fly([(q[0]+r[0])/2,(q[1]+r[1])/2],1.05*Math.max(this.w/dist(p,q),this.h/dist(p,r)),animate);
+      }else this.draw();
+      this.home=true;
+      return;
+    }
     const [fx,fy]=this.focusPoint(!!g);
     const w=this.w,h=this.h,compact=w<=950;
     const usableW=Math.max(w*.44,w-(compact?74:411));
@@ -154,7 +170,7 @@ export class ReviewMap {
     let x=fx,y=fy;
     if(g){
       scale=Math.min(28,scale*.46);
-    }else if(this.data.photo&&!this.streets&&(!animate||overview)){
+    }else if(this.data.photo&&this.base==='local'&&!this.actions.planning()&&(!animate||overview)){
       const [p,q,r]=this.data.photo.corners.map(xy);
       const halfW=dist(p,q)/2,halfH=dist(p,r)/2;
       // Preserve aspect ratio. Adjacent frames can supply the western margin.
@@ -171,6 +187,19 @@ export class ReviewMap {
       if(compact){x=w/2;y=h/2}
     }else{
       scale*=.94;
+      if(this.actions.planning()){
+        if(w<=640){x=w*.49;y=h*.31;scale=Math.min((w-94)/(c-a||1),h*.29/(d-b||1),40)}
+        else{x=w*.5+137;y=h*.51;scale=Math.min((w-445)/(c-a||1),(h-215)/(d-b||1),50)*.86}
+        if(this.photo&&this.base==='local'){
+          const [p,q,r]=this.data.photo.corners.map(xy);
+          const pw=dist(p,q),ph=dist(p,r);
+          scale=Math.max(scale,Math.max(w/pw,h/ph)*1.05);
+          const midX=w/2+((q[0]+r[0])/2-center[0])*scale;
+          const midY=h/2+((q[1]+r[1])/2-center[1])*scale;
+          x=clamp(x,w-pw*scale/2+10-midX+w/2,pw*scale/2-10-midX+w/2);
+          y=clamp(y,h-ph*scale/2+10-midY+h/2,ph*scale/2-10-midY+h/2);
+        }
+      }
     }
     if(!g)this.split=clamp(x/w,.4,.69);
     center[0]+=(w/2-x)/scale;
@@ -198,23 +227,58 @@ export class ReviewMap {
     }
     return path;
   }
+  setBase(name){
+    this.base=name;this.tileError=false;this.viewKey='';
+    this.targets.clear();clearTimeout(this.networkTimer);
+    this.raster?.pause();
+    $('sourceStatus').hidden=true;
+  }
   // Request only the current screen at native zoom, only when explicitly enabled.
-  streetMap() {
-    const z=clamp(Math.round(Math.log2(world*this.scale/256)),0,19);
+  tileMap(release=null,from=0) {
+    const z=clamp(Math.round(Math.log2(world*this.scale/256)),0,release?18:19);
     const n=2**z, span=world/n*this.scale;
     const u=this.w/2-(world/2+this.center[0])*this.scale,v=this.h/2-(world/2+this.center[1])*this.scale;
-    for(let i=Math.max(0,Math.floor(-u/span));i<n && u+i*span<this.w;i++){
+    const visible=new Map();
+    for(let i=Math.max(0,Math.floor((from-u)/span));i<n && u+i*span<this.w;i++){
       for(let j=Math.max(0,Math.floor(-v/span));j<n && v+j*span<this.h;j++){
-        const key=[z,i,j].join('/');
-        if(!this.cache.has(key)){
-          const tile=new Image();this.cache.set(key,tile);
-          tile.onload=()=>{if(this.streets)this.requestDraw()};
-          tile.onerror=()=>this.actions.message('A street map tile was unavailable. Check your connection.');
-          tile.src='https://tile.openstreetmap.org/'+key+'.png';
-        }
-        const img=this.cache.get(key);
-        if(img.naturalWidth)this.ctx.drawImage(img,u+i*span,v+j*span,span+.5,span+.5);
+        const key=[this.base,release||'',z,i,j].join('/');
+        const url=release?'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/'+[release,z,j,i].join('/')
+          :this.base!=='osm'
+          ?'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+[z,j,i].join('/')
+          :'https://tile.openstreetmap.org/'+[z,i,j].join('/')+'.png';
+        visible.set(key,url);
+        const tile=this.cache.get(key);
+        if(tile?.naturalWidth)this.ctx.drawImage(tile,u+i*span,v+j*span,span+.5,span+.5);
       }
+    }
+    const key=[...visible.keys()].join(' ');
+    if(this.viewKey===key)return;
+    this.viewKey=key;
+    this.targets.clear();
+    clearTimeout(this.networkTimer);
+    // Wait until the viewport settles. Drop queued tiles as soon as it changes.
+    this.networkTimer=setTimeout(()=>{this.targets=visible;this.pump()},180);
+  }
+  pump(){
+    for(const [key,url] of this.targets){
+      if(this.networkBusy>=4)break;
+      this.targets.delete(key);
+      if(this.cache.has(key))continue;
+      this.networkBusy++;
+      const tile=new Image();
+      this.cache.set(key,tile);
+      tile.onload=tile.onerror=()=>{
+        this.networkBusy--;
+        if(key.startsWith(this.base+'/')){
+          if(tile.naturalWidth)this.requestDraw();
+          else if(!this.tileError){
+            this.tileError=true;
+            this.actions.message('Some map tiles are unavailable. Try a different source under Layers.');
+          }
+        }
+        this.pump();
+      };
+      tile.src=url;
     }
     while(this.cache.size>240)this.cache.delete(this.cache.keys().next().value);
   }
@@ -227,8 +291,17 @@ export class ReviewMap {
     c.fillStyle='#111f21';c.fillRect(0,0,w,h);
     c.fillStyle='#ffffff1a';
     for(let i=12;i<w;i+=24)for(let j=12;j<h;j+=24)c.fillRect(i,j,1.3,1.3);
-    if(this.streets)this.streetMap();
-    else if(this.photo?.naturalWidth){
+    const auto=this.base==='local'&&this.autoSource;
+    const aerial=auto&&this.aerialRef;
+    const split=aerial&&this.mode==='swipe';
+    const satellite=auto&&this.mode!=='photo'&&!(aerial&&this.mode==='ref');
+    const remote=satellite||this.base==='esri'||this.base==='osm';
+    const release=satellite?String(this.data.source).match(/^Esri Wayback (\d+)/)?.[1]:null;
+    const showLocal=this.base==='local'&&(!satellite||split);
+    if(this.base==='raster')this.raster?.draw(this);
+    if(showLocal&&this.photo?.naturalWidth){
+      c.save();
+      if(split){c.beginPath();c.rect(0,0,cut,h);c.clip()}
       const paint=(image,corners)=>{
         const [p,q,r]=corners.map(v=>this.point(v));
         c.save();c.transform(q[0]-p[0],q[1]-p[1],r[0]-p[0],r[1]-p[1],p[0],p[1]);
@@ -236,7 +309,23 @@ export class ReviewMap {
       };
       for(const {image,corners} of this.context)paint(image,corners);
       paint(this.photo,this.data.photo.corners);
+      c.restore();
     }
+    if(remote){
+      c.save();
+      if(split){c.beginPath();c.rect(cut,0,w-cut,h);c.clip()}
+      this.tileMap(release,split?cut:0);
+      c.restore();
+    }else if(this.viewKey){
+      this.viewKey='';clearTimeout(this.networkTimer);this.targets.clear();
+    }
+    const credit=$('imageryCredit');
+    if(remote&&this.base!=='osm'){
+      const label=(split?' · ':'')+(release?'Esri Wayback '+release:'Esri World Imagery · current')+' · Esri, Vantor, Earthstar Geographics, GIS community';
+      if(credit.textContent!==label)credit.textContent=label;
+    }
+    credit.hidden=this.base!=='raster'&&(!remote||this.base==='osm');
+    $('credit').hidden=!showLocal;
     const showRef=['swipe','overlay','ref'].includes(this.mode);
     const showDraft=!['ref','photo'].includes(this.mode);
     for(const [id,side] of [['refLabel','Left'],['draftLabel','Right']]){
@@ -279,8 +368,15 @@ export class ReviewMap {
     if(showDraft)layer(this.data.draft.features,false,this.mode==='swipe'?cut:0,w);
     if($('frame').checked&&this.data.boundary&&this.mode!=='photo'){
       const path=this.path(this.data.boundary);
-      c.save();c.strokeStyle='#081f2155';c.lineWidth=2;c.stroke(path);
-      c.setLineDash([6,5]);c.strokeStyle='#ffffffbd';c.lineWidth=1.25;c.stroke(path);c.restore();
+      c.save();
+      if(this.actions.planning()){
+        c.fillStyle='#ffcb7433';c.fill(path,'evenodd');
+        c.strokeStyle='#20150099';c.lineWidth=5;c.stroke(path);
+        c.strokeStyle='#ffca6e';c.lineWidth=2.8;c.stroke(path);c.restore();
+      }else{
+        c.strokeStyle='#081f2155';c.lineWidth=2;c.stroke(path);
+        c.setLineDash([6,5]);c.strokeStyle='#ffffffbd';c.lineWidth=1.25;c.stroke(path);c.restore();
+      }
     }
     if(this.selection&&this.tool==='select'&&showDraft&&this.mode!=='swipe'){
       for(const v of this.handles()){
@@ -297,12 +393,12 @@ export class ReviewMap {
     }
     $('seam').hidden=this.mode!=='swipe';$('seam').style.left=cut+'px';
     $('seam').setAttribute('aria-valuenow',Math.round(this.split*100));
-    $('osmCredit').hidden=!this.streets;
+    $('osmCredit').hidden=this.base!=='osm'&&!(this.data.study==='rosario'&&!showLocal);
     for(const b of $('mode').children)b.setAttribute('aria-pressed',String(b.dataset.view===this.mode));
-    const label=this.streets?'Map':this.photo?'Photo':'Background';
+    const label=this.base==='osm'?'Map':this.base!=='local'||this.photo?'Photo':'Background';
     if($('background').textContent!==label)$('background').textContent=label;
-    $('background').hidden=!this.streets&&!this.photo;
-    $('mode').hidden=!this.streets&&!this.photo&&!this.data.references.length;
+    $('background').hidden=this.base==='local'&&!this.photo;
+    $('mode').hidden=this.base==='local'&&!this.photo&&!this.data.references.length;
     const [lon,lat]=this.coords();
     $('coords').textContent=lat.toFixed(5)+'°, '+lon.toFixed(5)+'°';
     const m=Math.cos(lat*DEG)/this.scale;

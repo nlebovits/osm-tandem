@@ -131,7 +131,12 @@ def prepare(args):
     if bool(args.ndvi) != bool(args.ndvi_date):
         raise ValueError("Provide both --ndvi and --ndvi-date.")
     left, bottom, right, top = region.bounds
-    cols, rows = math.ceil((right - left) / side), math.ceil((top - bottom) / side)
+    # GeoJSON round trips can turn 60 m into 60.0007 m. Ignore sub-pixel
+    # slivers so a single task does not turn into four tracing jobs.
+    def cell_count(span):
+        return max(1, math.ceil((span - min(0.002, size / px / 4)) / side))
+
+    cols, rows = cell_count(right - left), cell_count(top - bottom)
     if rows * cols > args.max_tiles:
         raise ValueError(
             f"Grid spans {rows * cols} cells. Check bounds or raise --max-tiles."
@@ -261,6 +266,7 @@ def assemble(args):
             if row["uncertain"] and not row.get("note"):
                 raise ValueError(f"Explain uncertainty on {key}")
             props = {
+                "status": "pending",
                 "uncertain": row["uncertain"],
                 "note": row.get("note", ""),
                 "flags": flags,
@@ -375,9 +381,50 @@ def ndvi(args):
                 dst.write(v, 1, window=win)
 
 
+def sample(args):
+    """Georeference the open Pergamino crop using the viewer's three corners."""
+    meta = json.loads(read(Path("request.json"))).get("sample")
+    if not meta or meta.get("file") != "sample.webp":
+        raise ValueError("This task has no sample photo. Use a dated RGB GeoTIFF.")
+    if args.out.exists():
+        raise FileExistsError(args.out)
+    with Image.open("sample.webp") as image:
+        rgb = np.asarray(image.convert("RGB"))
+    height, width = rgb.shape[:2]
+    mercator = project(4326, 3857)
+    p, q, r = [mercator(*point) for point in meta["corners"]]
+    affine = rasterio.Affine(
+        (q[0] - p[0]) / width,
+        (r[0] - p[0]) / height,
+        p[0],
+        (q[1] - p[1]) / width,
+        (r[1] - p[1]) / height,
+        p[1],
+    )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        args.out,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=3,
+        dtype="uint8",
+        crs="EPSG:3857",
+        transform=affine,
+    ) as dst:
+        dst.write(rgb.transpose(2, 0, 1))
+        dst.update_tags(
+            source=meta["credit"], license=meta["license"], capture=meta["date"]
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(required=True)
+    p = sub.add_parser("sample", help="Convert the bundled drone crop to GeoTIFF.")
+    p.set_defaults(func=sample)
+    p.add_argument("out", type=Path)
     p = sub.add_parser(
         "prepare", help="Make overlapping, georeferenced tracing sheets."
     )

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1e">
-  <title>OSM Tandem · Footprint review</title>
+  <title>OSM Tandem · Map building footprints</title>
   <link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -24,6 +24,9 @@
     </div>
     <div class="kicker" id="eyebrow"></div>
   </div>
+  <ol id="steps" class="surface" aria-label="Mapping steps">
+    <li>Area</li><li>Agent</li><li>Review</li>
+  </ol>
   <nav id="mode" class="surface" aria-label="Map comparison">
     <button data-view="swipe" title="Drag the divider to compare the two sets of outlines">Swipe</button>
     <button data-view="overlay" title="Show both sets of outlines together">Overlay</button>
@@ -32,6 +35,7 @@
     <button data-view="photo" id="background" title="Hide all outlines">Photo</button>
   </nav>
   <div class="row actions">
+    <a class="badge" id="repo" href="https://github.com/nlebovits/osm-tandem" target="_blank" rel="noopener">GitHub ↗</a>
     <button id="open" class="badge" title="Open or start a project">Open</button>
     <button id="save" class="badge" aria-label="Save work" title="Download a JSON session to resume later with Open">Save<span> work</span></button>
     <button id="export" class="badge">Export</button>
@@ -40,6 +44,56 @@
     </button>
   </div>
 </header>
+<aside id="project" class="surface" aria-label="New mapping task">
+  <div class="between">
+    <span id="phase" class="kicker"></span>
+    <button id="foldProject" aria-controls="projectBody" aria-expanded="true" aria-label="Collapse task"><svg viewBox="0 0 20 20"><path d="M4 10h12"/><path class="expand" d="M10 4v12"/></svg></button>
+  </div>
+  <div id="projectBody">
+    <section id="locate">
+      <h2>Map an area</h2>
+      <p>Choose a boundary, have your AI agent trace the buildings, then review its draft here.</p>
+      <form id="search" role="search">
+        <input id="place" aria-label="Place or coordinates" placeholder="Place or coordinates" required autocomplete="off" maxlength="220">
+        <button id="find" aria-label="Find place" title="Search by name, latitude and longitude, or map link"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4 4"/></svg></button>
+      </form>
+      <div id="results" role="status"></div>
+      <button id="pickSource" class="between wide"><span>Imagery</span><span id="activeMap">Drone photo</span></button>
+      <button id="draw" class="primary wide">Draw boundary</button>
+      <button id="importArea" class="secondary wide">Import GeoJSON boundary</button>
+    </section>
+    <section id="prepare" hidden>
+      <h2>Brief your agent</h2>
+      <div class="between" id="areaInfo"><span id="size"></span><button id="redraw">Redraw</button></div>
+      <p id="coverage"></p>
+      <button id="chooseSource">Change imagery</button>
+      <div id="photoDetails" hidden>
+        <label for="captured">Capture date</label><input id="captured" type="date">
+        <label for="attribution">Source / credit</label><input id="attribution" maxlength="160" placeholder="Photographer or agency">
+        <label id="includeLabel"><input type="checkbox" id="includeFile">Include the original file in the ZIP</label>
+      </div>
+      <label for="instructions">Instructions <small>Optional</small></label>
+      <textarea id="instructions" rows="3" maxlength="4000" placeholder="Use imagery from 2023. Run two independent passes. Flag tin roofs under trees."></textarea>
+      <p class="fine">The ZIP includes the boundary, your instructions, the Tandem skill and scripts.</p>
+      <button id="buildTask" class="primary wide">Download agent task</button>
+      <button id="resetArea" class="secondary wide">Choose another area</button>
+    </section>
+    <section id="handoff" hidden>
+      <h2>Give the ZIP to your agent</h2>
+      <p>Attach <strong>tandem-task.zip</strong> in a chat with a coding agent, or unzip it in the agent’s workspace. Send this prompt.</p>
+      <div id="prompt"></div>
+      <button id="copyPrompt" class="secondary wide">Copy prompt</button>
+      <div class="line"></div>
+      <p>When the agent returns <strong>reviewed.tandem.json</strong>, open it here to check each footprint.</p>
+      <button id="openResult" class="primary wide">Open agent draft</button>
+      <button id="editBrief" class="secondary wide">Edit task</button>
+    </section>
+    <div class="between" id="learn">
+      <button id="setup">Agent setup</button>
+      <a href="https://github.com/nlebovits/osm-tandem/blob/main/SKILL.md" target="_blank" rel="noopener">Methodology ↗</a>
+    </div>
+  </div>
+</aside>
 <aside id="summary" class="surface">
   <div class="between panelTop">
     <button id="fold" aria-expanded="true" aria-controls="scroll">
@@ -68,6 +122,7 @@
         <button id="flagged"></button>
         <button id="help">Help</button>
       </div>
+      <button id="newTask" class="secondary wide">Map a new area</button>
     </section>
     <section id="inspection" hidden>
       <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
@@ -102,7 +157,7 @@
 </div>
 <div id="layerPanel" class="surface" popover>
   <h3>Map layers</h3>
-  <label><input id="streets" type="checkbox">OpenStreetMap background</label>
+  <button id="chooseBackground">Choose imagery…</button>
   <label><input type="checkbox" id="frame" checked>Show boundary</label>
   <div class="line"></div>
   <button id="addRef">Add reference GeoJSON</button>
@@ -130,9 +185,10 @@
   </section>
   <section id="tip" class="surface" hidden><span></span><button id="cancel">Cancel</button><button id="finish" class="primary">Finish</button></section>
 </div>
+<div id="sourceStatus" role="status" hidden></div>
 <div id="scale"></div>
 <footer>
-  <div><span id="credit"></span><span id="osmCredit" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></div>
+  <div><span id="credit"></span><span id="imageryCredit" hidden></span><span id="osmCredit" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></div>
   <span id="coords"></span>
 </footer>
 <dialog id="dialog">
@@ -153,6 +209,7 @@
     <div class="row"><button id="tourBack">Back</button><button id="tourNext" class="primary" autofocus>Next</button></div>
   </div>
 </dialog>
+<input hidden id="orthoFile" type="file" accept=".tif,.tiff,.geotiff,image/tiff">
 <input hidden id="file" type="file" accept=".json,.geojson">
 <script type="module" src="app.js"></script>
 </body>

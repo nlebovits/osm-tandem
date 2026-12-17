@@ -502,3 +502,115 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   body:has(.editing) #message { position: fixed; bottom: calc(30dvh + 95px) }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* Boundary selection and agent handoff share the editor's map. */
+body:not(.planning) :is(#project,#steps,#repo),
+.planning :is(#summary,#mode,#save,#export,#addRef,#select,#trace,#area,#legend,#queue),
+.planning:not(.drawing) #tools, .planning.drawing #project { display: none }
+header a { pointer-events: auto }
+#repo { display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; font-weight: 495; line-height: 1.35; color: var(--paper) }
+#repo:hover { background-color: #253738 }
+.planning #open { color: #ffda96 }
+#steps {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  list-style: none;
+  padding: 14px 22px;
+  margin: 0;
+  color: var(--dim);
+  font-size: .875rem;
+  font-weight: 495;
+  counter-reset: step;
+}
+#steps li { display: flex; align-items: center; gap: 7px; counter-increment: step }
+#steps li::before { content: counter(step); font-size: .8rem; opacity: .8; font-variant-numeric: tabular-nums }
+#steps li:not(:last-child)::after { content: ""; height: 1px; width: 23px; margin: 0 14px 0 7px; background: var(--line) }
+#steps [aria-current] { color: var(--amber) }
+#project {
+  position: fixed;
+  top: var(--start);
+  left: var(--edge);
+  width: 326px;
+  max-height: calc(100dvh - var(--start) - 87px);
+  padding: 17px 20px 19px;
+  overflow: auto;
+  scrollbar-width: thin;
+  z-index: 3;
+}
+#phase { color: var(--amber) }
+#foldProject { padding: 4px; margin: -4px; color: var(--paper) }
+#foldProject[aria-expanded=true] .expand { display: none }
+#project:has([aria-expanded=false]) { padding-block: 12px; width: 245px }
+#project h2 { font-size: 1.44rem; margin: 10px 0 8px }
+#project p,#results { color: #d7dfdc; font-size: .9rem; line-height: 1.5 }
+#project strong { font-weight: 545; color: var(--paper) }
+#project #search { display: flex; align-items: center; position: relative; margin: 18px 0 13px }
+#project #place { width: 100%; padding: 11px 41px 11px 12px; font-size: .906rem; border-radius: 10px }
+#find { position: absolute; right: 3px; padding: 8px }
+#results:not(:empty) { display: grid; gap: 3px; margin: -4px 0 13px; font-size: .82rem }
+#results button { padding: 6px; justify-content: flex-start; font-size: .84rem; white-space: normal; text-align: left }
+#results a { font-size: .75rem; margin-top: 6px }
+.wide { display: flex; width: 100%; border-radius: 10px; padding: 11px 12px; margin-top: 9px }
+.secondary { background: #ffffff10; border: 1px solid var(--line) }
+#learn { border-top: 1px solid var(--line); padding-top: 15px; margin-top: 16px }
+#learn a,#learn button,#redraw { font-size: .84rem; font-weight: 490; text-decoration: none; color: #ffda96 }
+#learn a { color: #d7dfdc }
+#learn a:hover,#learn button:hover,#redraw:hover { text-decoration: underline; text-underline-offset: 3px }
+#areaInfo { margin: 12px 0; font-size: .948rem }
+#prepare label { justify-content: space-between; font-weight: 520; margin-top: 16px }
+#prepare label small { font-weight: 420 }
+#instructions { font-size: .86rem; line-height: 1.46; width: 100%; resize: vertical; min-height: 70px }
+#prepare .fine,#prompt { font-size: .82rem; line-height: 1.52; color: var(--dim); margin: 8px 0 14px }
+#prompt { padding: 10px 12px; background: #0003; border-radius: 9px; user-select: all; color: #e4ede8; margin: 12px 0 8px }
+#setupCommand { margin: 9px 0; font-size: .81rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
+#installTabs { display: flex; gap: 6px; margin: 10px 0 }
+#installTabs button { padding: 6px 12px; border: 1px solid var(--line) }
+#newTask { margin-top: 10px; padding-block: 9px }
+@media (max-width: 1030px) {
+  #steps { padding: 12px 14px; font-size: .82rem }
+  #steps li:not(:last-child)::after { width: 12px; margin: 0 9px 0 3px }
+}
+@media (max-width: 950px) {
+  .planning { --start: 96px }
+  .planning #steps { display: none }
+  #project { width: min(316px,calc(100vw - 90px)) }
+  .planning #lower { z-index: 5 }
+}
+@media (max-width: 640px) {
+  .planning #project { inset: auto var(--edge) max(51px,calc(env(safe-area-inset-bottom) + 35px)); width: auto; max-height: min(62dvh,calc(100dvh - 163px)); padding: 14px 16px 15px }
+  .planning #project:has([aria-expanded=false]) { width: 230px; padding-block: 10px }
+  #project h2 { margin: 6px 0; font-size: 1.28rem }
+  #project #search { margin: 12px 0 9px }
+  #learn { margin-top: 12px; padding-top: 12px }
+  .planning #dock { top: 98px; transform: none }
+  .planning:not(.drawing) #lower { top: 83px; bottom: auto; width: calc(100vw - 104px); left: var(--edge); transform: none }
+  .planning #eyebrow { font-size: .67rem; white-space: normal }
+  .planning #repo { font-size: .8rem }
+  #instructions,#project #place { font-size: 1rem }
+}
+@media (max-width: 435px) {
+  .planning #examples { width: 28px; font-size: 0; gap: 0 }
+  .planning #open,.planning #repo { font-size: .77rem; padding-inline: 8px }
+  .planning .actions { flex-shrink: 0 }
+}
+@media (max-height: 620px) {
+  .planning { --start: 72px }
+  .planning #steps { display: none }
+  #project { max-height: calc(100dvh - 117px) }
+  .planning #dock { top: 53%; transform: translateY(-50%) }
+  .planning.drawing #lower { left: 50%; width: min(92vw,480px) }
+}
+@media (max-width: 360px) {
+  .planning #repo { display: none }
+}
+
+#pickSource { justify-content: space-between; color: var(--dim); padding: 3px 1px 5px }
+#activeMap { color: #ffda96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70% }
+#activeMap::after { content: "  ›" }
+#chooseSource { display: block; color: #ffda96; margin-top: 7px; font-size: .85rem }
+#photoDetails input:not([type=checkbox]) { padding: 8px; width: 100%; background: #ffffff10; border: 1px solid var(--line); border-radius: 8px; font-size: .875rem }
+#prepare #includeLabel { justify-content: flex-start }
+#sourceStatus { position: fixed; bottom: 88px; right: var(--edge); max-width: min(320px,74vw); border-radius: 9px; background: var(--glass); font-size: .8rem; padding: 8px 12px; pointer-events: none; z-index: 4 }
+@media (max-width: 640px) { #sourceStatus { bottom: auto; top: 79px; right: auto; left: 10px } }
