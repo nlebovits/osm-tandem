@@ -10,17 +10,17 @@ From the repository root, start a local server. The editor needs no build or API
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [the Rosario comparison](http://127.0.0.1:8000/ui/?example=rosario/337). Drag the divider across a roof. Gold shows a saved OSM layer, green shows the agent draft and dashed edges mark uncertainty. Switch the reference to **First pass** to see what the historical review changed. The displayed aerial photo predates the draft by two years.
+Open [the Rosario comparison](http://127.0.0.1:8000/ui/?example=rosario/337). Drag the divider across a roof. Gold shows a saved OSM layer, green shows the agent draft and dashed edges mark uncertainty. Switch the reference to **First pass** to see what the historical review changed. The displayed aerial photo predates the draft by two years. Adjacent IGN photos provide context in parts of Rosario. Only the active task supplies editable outlines.
 
-Choose **Next roof**. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending.
+Use the gold **Next roof** button or drag the review slider to jump to an outline. Bar heights show roof area within the filtered queue. For large queues, each bar shows the largest roof in its group. Drag a corner, click an edge midpoint to add a vertex or right-click a corner to remove it. To split or merge roofs, reject the old outlines and draw replacements. Geometry and tag edits return a roof to pending.
 
-- **Save work** downloads a session with the photo, references, notes and decisions. Reopen it under **Open or start**. Save before reloading or closing the tab.
+- **Save work** downloads a session with the photo, references, notes and decisions. Reopen it under **Open**. Save before reloading or closing the tab.
 - **Export** downloads the boundary, every draft with review notes, or only approved polygons with their OSM tags. The editor never uploads to OSM.
 - To discuss an example, select a roof and copy the URL. It opens the original roof for anyone with access to the same deployment. Your edits stay local.
 
 ## Map your own area
 
-1. Under **Open or start**, draw a boundary or open a WGS84 GeoJSON polygon. Export the boundary. **Layers** can search OpenAerialMap for imagery covering the area.
+1. Choose **Open** to start a map or import a WGS84 GeoJSON polygon. Use **Draw boundary** on the right to trace an area. Export the boundary. **Layers** can search OpenAerialMap for imagery covering the area.
 2. Give a vision-capable coding agent [SKILL.md](SKILL.md), the boundary and a local, dated 8-bit RGB GeoTIFF you can use for this purpose. Include older captures and Sentinel-2 vegetation data when available. Run Python 3.11+ in an environment with `python -m pip install -r requirements.txt`.
 3. Ask the agent to follow the skill and return `reviewed.tandem.json`. The [scripts](scripts/) prepare overlapping views, check drawings and assemble them into a map. The agent draws the polygons outside the browser. The skill includes the drawing instructions, file format and commands.
 4. Open the session. Add current OSM buildings under **Layers → Add reference GeoJSON**. Check offsets, shared walls, missing roofs, duplicates and existing tags. The editor supports simple draft polygons. Keep multipolygons and holes in the reference layer.

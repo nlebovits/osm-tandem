@@ -7,7 +7,24 @@ const polygon=vertices=>({type:'Polygon',coordinates:[[...vertices,vertices[0]]]
 const button=(id,fn)=>$(id).onclick=fn;
 let db, current=null, changed=false, undo=[], examples=[], tagsDirty=false;
 const map=new ReviewMap({message,pick,reshape,finish});
-function message(s){$('message').textContent=s;}
+const compact = window.matchMedia('(max-width: 950px)');
+let queue=[], messageTimeout, overviewMode='swipe';
+function message(s){
+  clearTimeout(messageTimeout);
+  $('message').textContent=s;
+  if(s)messageTimeout=setTimeout(()=>{$('message').textContent=''},5200);
+}
+function collapse(folded){
+  $('summary').classList.toggle('collapsed',folded);
+  $('fold').setAttribute('aria-expanded',String(!folded));
+  $('scroll').hidden=folded;
+}
+function dirty(value){
+  changed=value;
+  $('save').classList.toggle('dirty',changed);
+}
+const fmt = n => n.toLocaleString('en-US');
+const short = (s,max=24) => s.length>max?s.slice(0,max-1)+'…':s;
 function el(type,text,host=$('body')){
   const node=document.createElement(type);node.textContent=text;host.append(node);return node;
 }
@@ -72,16 +89,20 @@ function normalize(input,name) {
 }
 function openData(data,entry=null) {
   if((changed||map.points.length)&&!confirm('Discard unsaved decisions and open a different map?'))return;
-  db=data;current=null;changed=false;undo=[];tagsDirty=false;
+  db=data;current=null;dirty(false);undo=[];tagsDirty=false;
   $('undo').disabled=true;$('filter').value='pending';$('frame').checked=true;
-  $('eyebrow').textContent=entry?studies[entry.group]:'Local project';
+  const place=entry?({
+    rosario:'Rosario, Argentina',pergamino:'Pergamino, Argentina',
+    'los-hornos':'La Plata, Argentina','papa-francisco':'Merlo, Argentina',argentina:'Argentina'
+  })[entry.group]:'Local project';
   $('title').textContent=db.name||'Footprint review';
   let date=db.date;
   if(date && /^\d{4}-\d{2}-\d{2}$/.test(date))date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date));
-  const source=entry?.group==='rosario'?'Esri · Vantor':db.source;
-  $('source').textContent=[source,date].filter(Boolean).join('  ·  ');
+  const source=db.source;
+  $('eyebrow').textContent=[place,date].filter(Boolean).join('   /   ');
+  $('source').textContent=source||'Local draft';
   $('description').textContent=db.description||'Inspect the imagery and each outline. Verify existing OSM features before contributing.';
-  if(entry?.group==='rosario')$('description').textContent='The 2024 draft is shown over a 2022 aerial photo. Some roofs may have changed between dates.';
+  if(entry?.group==='rosario')$('description').textContent='The 2024 draft is shown over a 2022 aerial photo. Some roofs may have changed.';
   $('credit').replaceChildren();
   if(entry&&db.imageryURL?.startsWith('https://')){
     const link=el('a',db.credit.split(' · © OpenStreetMap')[0],$('credit'));link.href=db.imageryURL;link.target='_blank';link.rel='noopener';
@@ -92,16 +113,45 @@ function openData(data,entry=null) {
   if(db.credit?.includes('CC-BY')||db.credit?.includes('CC BY')){
     const a=el('a',' · License',$('credit'));a.href='https://creativecommons.org/licenses/'+(db.credit.includes('SA')?'by-sa':'by')+'/4.0/';a.target='_blank';a.rel='noopener';
   }
-  $('dialog').close();$('scroll').scrollTop=0;message('');map.tool='select';map.load(db);layers();tool('select');panel();
+  $('dialog').close();
+  $('scroll').scrollTop=0;
+  document.body.classList.remove('loading');
+  collapse(compact.matches);
+  message('');
+  map.tool='select';
+  map.load(db,entry);
+  overviewMode=map.mode;
+  layers();
+  tool('select');
+  panel();
   history.replaceState(null,'',entry?'?example='+entry.group+'/'+entry.id:location.pathname);
 }
 function layers(){
+  const refs=db.references, active=refs[map.layer];
+  const name=(r,i)=>String(r.name||('Reference '+(i+1)));
+  const segmented=refs.length===2 && refs.every((v,i)=>name(v,i).length<14);
   $('layer').replaceChildren();
-  db.references.forEach((v,i)=>$('layer').add(new Option(v.name||'Reference '+(i+1),i)));
-  $('layer').value=String(map.layer);$('layer').hidden=!db.references.length;
-  $('refRow').hidden=!db.references.length;
+  $('choices').replaceChildren();
+  refs.forEach((v,i)=>{
+    const label=name(v,i);
+    $('layer').add(new Option(label,i));
+    if(segmented){
+      const b=el('button',label,$('choices'));
+      b.setAttribute('aria-pressed',String(i===map.layer));
+      b.onclick=()=>{map.layer=i;layers();$('choices').children[i].focus({preventScroll:true})};
+    }
+  });
+  $('choices').hidden=!segmented;
+  $('layer').value=String(map.layer);
+  $('layer').hidden=segmented||refs.length<2;
+  $('refRow').hidden=refs.length<2;
+  $('referenceStat').hidden=!active;
+  $('uncStat').hidden=!!active;
+  $('refName').textContent=active?short(name(active,map.layer),18):'';
+  $('refCount').textContent=active?fmt(active.features.length):'';
+  $('refLabel').textContent=active?short(name(active,map.layer),19):'';
   for(const b of $('mode').children){
-    b.hidden=!db.references.length&&['ref','swipe','overlay'].includes(b.dataset.view);
+    b.hidden=!refs.length&&['ref','swipe','overlay'].includes(b.dataset.view);
   }
   map.draw();
 }
@@ -117,7 +167,10 @@ async function loadExample(entry) {
       delete d.photo.file;
     }
     openData(normalize(d,entry.name),entry);
-  } catch(e){alert('Cannot open this example. '+e.message)}
+  } catch(e){
+    document.body.classList.remove('loading');
+    alert('Cannot open this example. '+e.message);
+  }
 }
 async function get(path) {
   const response=await fetch(path);
@@ -141,23 +194,69 @@ function catalog(){
 }
 function checkpoint(change) {
   undo.push(change);if(undo.length>80)undo.shift();
-  $('undo').disabled=false;changed=true;
+  $('undo').disabled=false;dirty(true);
 }
 function record(f) {
   const features=db.draft.features,i=features.indexOf(f),old=structuredClone(f);
   checkpoint(()=>{features[i]=old;current=old});
 }
+// Each bar shows the footprint area of one roof in the filtered review queue.
+// Pool adjacent bars at low zoom so even large projects have a bounded SVG.
+const areas = new WeakMap();
+function area(g){
+  if(!areas.has(g))areas.set(g,areaM2(g));
+  return areas.get(g);
+}
+function drawProfile(items){
+  const n=items.length;
+  const bins=Math.min(100,n);
+  const values=Array(bins).fill(0);
+  for(const [i,f] of items.entries()){
+    const k=Math.floor(i*bins/n);
+    values[k]=Math.max(values[k],area(f.geometry));
+  }
+  const max=Math.max(1,...values),dx=320/Math.max(1,bins);
+  const bars=values.map((v,i)=>{
+    const h=Math.max(1,Math.round(22*v/max));
+    return 'M'+(i*dx).toFixed(2)+' 24v-'+h+'h'+(dx*.78).toFixed(2)+'v'+h+'z';
+  });
+  $('profile').setAttribute('d',bars.join(''));
+  $('ticks').replaceChildren();
+  if(!n){el('span','No matches',$('ticks'));return}
+  const ticks=Math.min(n,5);
+  for(let i=0;i<ticks;i++){
+    el('span',fmt(1+Math.round(i*(n-1)/Math.max(ticks-1,1))),$('ticks'));
+  }
+}
 function progress(){
-  const all=db.draft.features, n=all.filter(f=>f.properties.status!=='pending').length;
-  $('progress').textContent=n.toLocaleString('en-US')+' of '+all.length.toLocaleString('en-US');
-  const count=n=>n.toLocaleString('en-US')+(n===1?' roof':' roofs');
-  $('draftCount').textContent=count(all.length);
-  $('uncCount').textContent=count(all.filter(f=>f.properties.uncertain).length);
-  $('empty').querySelector('h3').textContent=!all.length?'No roofs yet':n===all.length?'Review complete':'Select a roof to inspect it';
-  $('empty').querySelector('p').textContent=!all.length?'Draw a roof, or export the boundary to prepare a mapping job.':n===all.length?'Check the gaps, then export your decisions. You can reopen any outline.':'Click a draft outline or choose Next roof. Check the gaps between roofs, too.';
-  $('bar').style.width=(all.length?100*n/all.length:0)+'%';
-  const enabled=all.some(matches);
-  $('next').disabled=$('prev').disabled=!enabled;
+  const all=db.draft.features;
+  const approved=all.filter(f=>f.properties.status==='accepted').length;
+  const rejected=all.filter(f=>f.properties.status==='rejected').length;
+  const uncertain=all.filter(f=>f.properties.uncertain).length;
+  $('progress').textContent=fmt(approved+rejected)+' / '+fmt(all.length);
+  $('draftCount').textContent=fmt(all.length);
+  $('uncCount').textContent=fmt(uncertain);
+  $('flagged').textContent=uncertain?'Review '+fmt(uncertain)+' flagged':'No flagged outlines';
+  $('flagged').disabled=!uncertain;
+  $('flagged').title='Review uncertain outlines';
+  $('approvedLabel').dataset.count=approved;
+  $('rejectedLabel').dataset.count=rejected;
+  const items=all.filter(matches);
+  if(items.length!==queue.length||!items.length||items.some((f,i)=>f!==queue[i])){
+    drawProfile(items);
+  }
+  queue=items;
+  const index=queue.indexOf(current);
+  const scrub=$('scrub');
+  scrub.max=Math.max(1,queue.length);
+  scrub.value=Math.max(index+1,1);
+  scrub.style.setProperty('--percent',Math.max(index,0)/Math.max(queue.length-1,1)*100+'%');
+  scrub.setAttribute('aria-valuetext',index<0?'Select a roof':(index+1)+' of '+queue.length+', '+current.id);
+  scrub.disabled=$('next').disabled=$('prev').disabled=!queue.length;
+  $('next').title=queue.length?'Next roof':'No roofs in this filter';
+  $('queue').hidden=map.tool!=='select'||!all.length;
+  if(!all.length&&map.tool==='select')message('Draw a roof or export the boundary to prepare a mapping job.');
+  if(all.length && approved+rejected===all.length && !current)message('Review complete. Use Export to save the approved outlines.');
 }
 function matches(f){
   const filter=$('filter').value,p=f.properties;
@@ -175,10 +274,14 @@ function next(direction=1,auto=false) {
 function pick(f,focus=false){
   if(!flush())return;
   if(map.tool!=='select')tool('select');
+  if(f&&!current)overviewMode=map.mode;
   current=f??null;
-  if(focus)$('scroll').scrollTop=0;
+  if(focus||current)$('scroll').scrollTop=0;
+  if(current)collapse(false);
+  else if(compact.matches)collapse(true);
   if(current&&map.mode!=='draft'&&map.mode!=='overlay'){map.mode='draft';layers()}
-  if(current&&focus)map.fit(current.geometry);
+  if(current&&focus)map.fit(current.geometry,true);
+  else if(current)map.reveal(current.geometry);
   panel();
 }
 function tagRow(k='',v=''){
@@ -210,17 +313,20 @@ function panel(){
     const url=new URL(location.href);
     if(current&&!String(current.id).startsWith('manual-'))url.searchParams.set('roof',current.id);
     else url.searchParams.delete('roof');
-    history.replaceState(null,'',url.pathname+url.search.replace('%2F','/'));
+    const dest=url.pathname+url.search.replace('%2F','/');
+    if(dest!==location.pathname+location.search)history.replaceState(null,'',dest);
   }
 
-  tagsDirty=false;map.selection=current;map.draw();progress();
+  tagsDirty=false;map.selection=current;progress();map.draw();
   if(!current)$('scroll').scrollTop=0;
-  $('inspection').hidden=!current;$('empty').hidden=!!current;
-  $('scroll').classList.toggle('editing',!!current);
+  $('inspection').hidden=$('overview').hidden=!current;
+  $('context').hidden=!!current;
+  $('panelLabel').textContent=current?'Roof review':'Footprint review';
+  $('summary').classList.toggle('editing',!!current);
   if(!current)return;
   const p=current.properties;
   $('roofID').textContent='Roof '+current.id;
-  $('areaValue').textContent=areaM2(current.geometry).toFixed(1)+' m²';
+  $('areaValue').textContent=area(current.geometry).toFixed(1)+' m²';
   $('evidence').textContent=[p.note,...(Array.isArray(p.flags)?p.flags:[])].filter(Boolean).join(' · ')||'Check corners, shared edges and neighboring roofs.';
   $('status').textContent=({accepted:'Approved',pending:'Pending',rejected:'Rejected'})[p.status];
   $('notes').value=p.reviewNote||'';$('flag').checked=p.uncertain;
@@ -243,6 +349,8 @@ function tool(t){
   map.tool=t;map.points=[];$('undo').disabled=!undo.length;message('');
   for(const k of ['select','trace','area'])$(k).setAttribute('aria-pressed',String(t===k));
   $('tip').hidden=t==='select';
+  $('queue').hidden=t!=='select'||!db.draft.features.length;
+  if(t!=='select')collapse(true);
   $('tip').querySelector('span').textContent=(t==='area'?'Boundary':'Roof')+' · Click corners, then Finish.';
   map.el.style.cursor=t==='select'?'grab':'crosshair';
   if(t!=='select'){current=null;map.mode='draft';layers();panel()}
@@ -277,7 +385,7 @@ function download(name,data,type='application/json'){
 }
 function save(){
   if(!flush())return;
-  download('review.tandem.json',db);changed=false;message('Saved a local review session.');
+  download('review.tandem.json',db);dirty(false);message('Saved a local review session.');
 }
 function exportMenu(){
   if(!flush())return;
@@ -298,7 +406,7 @@ function file(kind){
       if(kind==='ref'){
         checkCollection(data);
         db.references.push({...data,name:f.name});
-        map.layer=db.references.length-1;map.mode='swipe';changed=true;layers();return;
+        map.layer=db.references.length-1;map.mode='swipe';dirty(true);layers();return;
       }
       if(kind==='boundary'){
         const rows=data.type==='FeatureCollection'?data.features:[data];
@@ -351,11 +459,51 @@ async function flights(){
   });
   const a=el('a','Open catalog query');a.href=url;a.target='_blank';a.rel='noopener';
 }
+button('fold',()=>collapse(!$('scroll').hidden));
+button('overview',()=>{
+  if(!flush())return;
+  pick(null);
+  collapse(compact.matches);
+  map.mode=overviewMode;
+  map.fit(null,true,true);
+});
+button('flagged',()=>{
+  $('filter').value='flagged';
+  progress();
+  next();
+});
+button('fullscreen',async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{message('Use your browser’s full-screen control.')}
+});
+if(!document.fullscreenEnabled)$('fullscreen').hidden=true;
+document.addEventListener('fullscreenchange',()=>{
+  const text=document.fullscreenElement?'Exit full screen':'Full screen';
+  $('fullscreen').title=text;
+  $('fullscreen').setAttribute('aria-label',text);
+});
+compact.addEventListener('change',()=>collapse(compact.matches&&!current));
+$('scrub').oninput=e=>{
+  const roof=queue[Number(e.target.value)-1];
+  if(roof)pick(roof,true);
+};
+$('scrub').onpointerup=()=>{
+  const roof=queue[Number($('scrub').value)-1];
+  if(roof && roof!==current)pick(roof,true);
+};
+$('track').onpointermove=e=>{
+  const box=$('track').getBoundingClientRect();
+  const i=Math.round((e.clientX-box.left)/box.width*(queue.length-1));
+  const f=queue[i];
+  $('track').title=f?'Roof '+f.id+' · '+area(f.geometry).toFixed(1)+' m²':'';
+};
 button('examples',()=>{if(flush())catalog()});button('open',openMenu);
 button('save',save);button('export',exportMenu);button('close',()=>$('dialog').close());
 button('flights',()=>{$('layerPanel').hidePopover();flights()});
 button('addRef',()=>{$('layerPanel').hidePopover();file('ref')});
-button('plus',()=>map.zoom(1.4));button('minus',()=>map.zoom(1/1.4));button('fit',()=>map.fit());
+button('plus',()=>map.zoom(1.4));button('minus',()=>map.zoom(1/1.4));button('fit',()=>map.fit(null,true));
 button('next',()=>next());button('prev',()=>next(-1));button('addTag',()=>tagRow());
 button('accept',()=>decide('accepted'));button('reject',()=>decide('rejected'));button('hold',()=>decide('pending'));
 button('undo',undoLast);button('finish',finish);button('cancel',()=>tool('select'));
@@ -374,8 +522,9 @@ $('tags').onfocusout=e=>{if(!$('tags').contains(e.relatedTarget))flush()};
 button('help',()=>{
   modal('Mapping with Tandem');
   el('p','Compare the reference on the left with the reviewed draft on the right. Dashed outlines need attention. Swipe to inspect the same roof, then select it on the draft side.');
+  el('p','The gold button steps to the next roof. Drag the slider or use its arrow keys to visit a roof in the filtered queue. Taller bars indicate larger roof areas. On large maps a bar shows the largest roof in a group.');
   el('p','Drag corner handles, insert a point with a midpoint or right-click a corner to remove it. To split or merge, reject the old outlines and draw replacements. Changes return a roof to pending. Blue means approved and red means rejected.');
-  el('p','Draw a new area under Open or start. Export a boundary for your agent, then open its reviewed.tandem.json here. To compare against existing OSM buildings, add a reference GeoJSON from your editor.');
+  el('p','Draw a new area under Open. Export a boundary for your agent, then open its reviewed.tandem.json here. To compare against existing OSM buildings, add a reference GeoJSON from your editor.');
   el('p','Aerial photos can have different dates and alignment. Inspect the gaps between polygons as well as the outlines. Save work before closing this tab. The browser does not run agents or send edits to OSM.');
 });
 window.addEventListener('beforeunload',e=>{
@@ -383,9 +532,17 @@ window.addEventListener('beforeunload',e=>{
 });
 window.addEventListener('keydown',e=>{
   if($('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
-  if(e.key==='Escape')tool('select');
+  if(e.key==='Escape'){
+    if($('layerPanel').matches(':popover-open'))return;
+    if(current)$('overview').click();
+    else tool('select');
+  }
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoLast()}
   if(e.key==='Enter'&&map.points.length)finish();
+  if(map.tool==='select'&&e.target!==$('seam')){
+    if(e.key==='ArrowRight')next();
+    if(e.key==='ArrowLeft')next(-1);
+  }
 });
 try{
   examples=await get('../examples/index.json');
@@ -395,6 +552,7 @@ try{
   const match=roof && db?.draft.features.find(f=>f.id===roof);
   if(match)pick(match,true);
 }catch(e){
+  document.body.classList.remove('loading');
   $('title').textContent='Start the local server';
   message('From the repository folder run python -m http.server 8000 --bind 127.0.0.1 and open http://127.0.0.1:8000/ui/');
 }
