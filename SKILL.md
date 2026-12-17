@@ -21,7 +21,11 @@ You are the lead mapper. A job starts with a Tandem ZIP, a task directory or a p
 
 Use Python 3.11+ with the dependencies in `requirements.txt`. Resolve tools relative to this skill and inputs and outputs relative to the project. Apply the same mapping method to jobs from the local app and tasks supplied in chat.
 
-**As the lead agent, check the [Portolan Registry](https://registry.portolan-sdi.org/) for data that intersects the boundary.** Start with its [STAC GeoParquet collection index](https://registry.portolan-sdi.org/v0.1/collections.parquet). Follow promising collections to their item indexes and verify scene footprints, dates, usage terms and actual coverage. Look for sources such as local orthophotos, OpenAerialMap, Planet or Maxar disaster imagery and Sentinel-2. Do this once per job and share the results with the tracers.
+**As the lead agent, search both the [Portolan Registry](https://registry.portolan-sdi.org/) and [STAC Index](https://stacindex.org/catalogs) for current and historical imagery.** Do this once per job, even if the mapper supplied a current image. Share the results with the tracers.
+
+- Start with Portolan’s [STAC GeoParquet collection index](https://registry.portolan-sdi.org/v0.1/collections.parquet). Look for local orthophotos, OpenAerialMap, Planet or Maxar disaster imagery and Sentinel-2.
+- Use STAC Index to find additional catalogs, including [Capella](https://registry.opendata.aws/capella_opendata/) and [Umbra](https://registry.opendata.aws/umbra-open-data/) open SAR imagery. Use radar to flag possible changes for closer inspection. Confirm roof edges in optical imagery.
+- Query the underlying catalogs for scenes that intersect the boundary. Check actual coverage, capture dates and usage terms. Look for distinct earlier captures in Esri Wayback where permitted. Record which dates you used and any gaps.
 
 For each part of the area, choose the most recent, detailed usable view across providers. Use recent imagery to establish what is present and sharper views to refine edges that have stayed put. Check orthorectification and register images on stable ground features before combining evidence. Use older views and NDVI when available. If a source or lookup fails, keep mapping from the available imagery. Describe gaps and uncertain choices.
 
