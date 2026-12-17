@@ -106,7 +106,7 @@ def render(layers, rows, out):
                 number = start + j + 1
                 width = max(72, 1.4 * max(r - l, b - t) + 12)
                 x, y = (l + r - width) / 2, (t + b - width) / 2
-                for i, (day, image, dx, dy, shapes) in enumerate(layers):
+                for i, (day, image, dx, dy, _shapes) in enumerate(layers):
                     ids = members[i]
                     writer.writerow(
                         [number, day, json.dumps(ids), len(ids), "", "", "", name]

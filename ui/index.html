@@ -149,7 +149,7 @@
       </div>
       <progress id="done" aria-label="Reviewed footprints" value="0" max="1"></progress>
       <div class="row">
-        <select id="filter" aria-label="Review filter"><option value="pending">Pending</option><option value="flagged">Flagged</option><option value="accepted">Approved</option><option value="rejected">Rejected</option><option value="all">All outlines</option></select>
+        <select id="filter" aria-label="Review filter"><option value="pending">Pending</option><option value="flagged">Flagged</option><option id="edgeFilter" value="edges" hidden>Suggested edges</option><option value="accepted">Approved</option><option value="rejected">Rejected</option><option value="all">All outlines</option></select>
         <button id="prev" title="Previous roof" aria-label="Previous roof"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
         <button id="next" aria-label="Next roof" title="Next roof">Next<svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
       </div>
@@ -157,6 +157,7 @@
     <section id="inspection" hidden>
       <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
       <p id="evidence"></p>
+      <button id="applyEdges" class="wide" hidden>Use suggested edges</button>
       <div id="decide"><button id="reject">Reject</button><button id="accept" class="primary">Approve</button></div>
       <div class="between"><small id="status"></small><button id="hold" title="Keep this roof pending and go back to the map">Return to queue</button></div>
       <div class="line"></div>

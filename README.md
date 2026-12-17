@@ -1,5 +1,7 @@
 # OSM Tandem
 
+[Español](README.es.md) · [![CI](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml)
+
 Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft in your browser, correct the outlines and tags, then decide what to keep for OpenStreetMap.
 
 ## Quick start
@@ -11,7 +13,7 @@ Install and start https://github.com/nlebovits/osm-tandem locally.
 Follow “Open Tandem locally” in SKILL.md and give me the link.
 ```
 
-Your agent installs Tandem and starts a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. The draft opens in the same tab.
+Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependencies and start a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. The draft opens in the same tab.
 
 ## Choose imagery
 
@@ -23,6 +25,8 @@ Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-o
 
 In **Examples → Rosario**, drag the **Swipe** divider to compare the draft with OpenStreetMap. Select **First pass** to see what historical review changed.
 
+If you see **Suggested edges** in the review filter, select a roof to compare the proposed change. You can apply it or restore the original before approving.
+
 Every footprint starts pending. Select a roof, adjust its corners and tags as needed, then approve or reject it.
 
 **Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved outlines and their tags. Tandem never uploads to OSM.
@@ -31,9 +35,9 @@ Every footprint starts pending. Select a roof, adjust its corners and tags as ne
 
 [SKILL.md](SKILL.md) gives the lead agent four steps. It can assign tiles to other agents or work through them in sequence.
 
-1. **Find and align imagery.** Search the [Portolan Registry](https://registry.portolan-sdi.org/) for coverage. Compare dates and resolution, then align views using stable landmarks.
+1. **Find and align imagery.** Check [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Match stable landmarks across dates and check the remaining offsets.
 2. **Trace roofs.** Divide the area into tiles. Follow the eaves, check shadow direction and look for missed buildings in courtyards. Keep existing footprints out of the first pass.
-3. **Review ambiguous roofs.** Compare all available dates. An older image may show a gap between buildings that now touch. Sentinel-2 vegetation data (NDVI) can help identify gardens, but one pixel can cover both a garden and a roof.
+3. **Review ambiguous roofs.** Compare all available dates. An older image may show a gap between buildings that now touch. Tandem highlights edges visible in at least three captures and suggests small corrections for you to review. Sentinel-2 vegetation data (NDVI) can help identify gardens, but one pixel can cover both a garden and a roof.
 4. **Assemble the draft.** Check tile edges for gaps, duplicates and overlaps. Flag uncertain outlines and missing imagery for human review.
 
 ## How we developed it
@@ -44,6 +48,24 @@ We refined the instructions through visual comparisons in Argentina. Open **Exam
 - In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. We split outlines only where we could see a boundary.
 - In **[Rosario](examples/rosario/)**, we hid OSM during tracing. The [comparison across 12 areas](https://rosario-footprints.lebovitsnissim.chatgpt.site) covered 500 agent outlines and 389 OSM features. Looking at the imagery, I often preferred the agent’s outline.
 - In **[Pergamino](examples/pergamino/)**, comparing satellite and drone imagery across nine blocks revealed systematic shifts. We added alignment checks and repeated the exercise on [12 more blocks across Argentina](examples/argentina/).
+
+## Development
+
+From a checkout, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to set up Python and the locked dependencies, including the optional GeoParquet reader.
+
+```sh
+uv sync --locked --all-extras
+uv run --locked python scripts/serve.py
+```
+
+[CI](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It runs Ruff’s lint and security rules, checks formatting and JavaScript syntax, runs offline tests and audits the lockfile for known vulnerabilities.
+
+```sh
+uv run --locked ruff format .
+uv run --locked ruff check .
+uv run --locked --all-extras python -m unittest discover -s tests -v
+uv audit --locked
+```
 
 ## Sources and contributions
 

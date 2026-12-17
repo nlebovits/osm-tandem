@@ -1,0 +1,177 @@
+"""Small artificial scenes. No remote imagery, agents or OSM requests."""
+
+import json
+import sys
+import unittest
+from argparse import Namespace
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import cv2 as cv
+import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+from shapely import box, transform
+from shapely.geometry import mapping
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import discover
+import tandem
+
+
+def write_raster(path, rgb):
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=1000,
+        height=1000,
+        count=3,
+        crs="EPSG:32721",
+        transform=from_origin(400000, 6200000, 0.1, 0.1),
+        dtype="uint8",
+    ) as dst:
+        dst.write(rgb.transpose(2, 0, 1))
+
+
+def scene():
+    rng = np.random.default_rng(99)
+    rgb = cv.GaussianBlur(
+        rng.integers(30, 180, (1000, 1000, 3), dtype="uint8"), (5, 5), 0
+    )
+    for _ in range(240):
+        x, y = rng.integers(0, 1000, 2)
+        w, h = rng.integers(14, 86, 2)
+        cv.rectangle(
+            rgb,
+            (x, y),
+            (x + w, y + h),
+            rng.integers(20, 250, 3).astype(float).tolist(),
+            -1,
+        )
+    cv.rectangle(rgb, (320, 300), (700, 650), (28, 29, 25), -1)
+    cv.rectangle(rgb, (350, 330), (670, 620), (238, 234, 201), -1)
+    return rgb
+
+
+class MappingTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.job = root / "job"
+        self.tile = self.job / "r000c000"
+        area = transform(
+            box(400020, 6199920, 400080, 6199980),
+            tandem.project(32721, 4326),
+            interleaved=False,
+        )
+        tandem.save(root / "boundary.geojson", mapping(area))
+        self.args = Namespace(
+            area=root / "boundary.geojson",
+            cell=60,
+            pad=20,
+            pixels=1000,
+            date="2026-01-01",
+            rgb=root / "target.tif",
+            offset=[],
+            source="Synthetic test",
+            job=self.job,
+            history=[],
+            ndvi=None,
+            ndvi_date=None,
+            max_tiles=1,
+            registration="auto",
+        )
+        self.target = scene()
+        write_raster(self.args.rgb, self.target)
+
+    def test_alignment_and_non_destructive_suggestions(self):
+        for year, (dx, dy, gain) in enumerate(
+            [(41, -23, 0.85), (-18, 37, 0.77)], start=2020
+        ):
+            rgb = (self.target * gain).astype("uint8")
+            shifted = cv.warpAffine(
+                rgb, np.float32([[1, 0, dx], [0, 1, dy]]), (1000, 1000)
+            )
+            path = self.job.parent / f"{year}.tif"
+            write_raster(path, shifted)
+            self.args.history.append(f"{year}-01-01={path}")
+        self.args.history.extend([f"2022-01-01={path}", f"2023-01-01={self.args.rgb}"])
+        tandem.prepare(self.args)
+        report = json.loads(tandem.read(self.tile / "registration.json"))
+        self.assertEqual(report["aligned"], ["2020-01-01", "2021-01-01"])
+        self.assertGreater(report["persistent_pixels"], 0)
+        for day in ("2022-01-01", "2023-01-01"):
+            self.assertEqual(report["captures"][day]["status"], "duplicate")
+        first = report["captures"]["2020-01-01"]
+        self.assertAlmostEqual(first["east_m"], -4.1, delta=0.2)
+        self.assertAlmostEqual(first["north_m"], -2.3, delta=0.2)
+        roof = {
+            "id": "r1",
+            "xy": [[353, 330], [667, 330], [667, 620], [353, 620]],
+            "uncertain": False,
+        }
+        for name in ("first", "reviewed"):
+            tandem.save(self.tile / f"{name}.json", [roof])
+            tandem.assemble(Namespace(name=name, job=self.job))
+        initial = json.loads(tandem.read(self.job / "first.tandem.json"))
+        review = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(initial["references"], [])
+        drafted = review["draft"]["features"][0]
+        self.assertEqual(drafted["properties"]["status"], "pending")
+        self.assertEqual(
+            drafted["geometry"], initial["draft"]["features"][0]["geometry"]
+        )
+        proposal = review["references"][0]["features"][0]
+        self.assertEqual(proposal["properties"]["original"], drafted["geometry"])
+        self.assertNotEqual(proposal["geometry"], drafted["geometry"])
+        self.assertTrue(
+            all(abs(e["offset_m"]) <= 0.45 for e in drafted["properties"]["edgeMoves"])
+        )
+
+    def test_single_date_and_missing_tile(self):
+        tandem.prepare(self.args)
+        pass_args = Namespace(job=self.job, name="reviewed")
+        with self.assertRaises(ValueError):
+            tandem.assemble(pass_args)
+        tandem.save(self.tile / "reviewed.json", [])
+        tandem.assemble(pass_args)
+        review = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(review["references"], [])
+        self.assertEqual(review["evidence"]["history"], [])
+        with self.assertRaises(FileExistsError):
+            tandem.assemble(pass_args)
+
+
+class DiscoveryTests(unittest.TestCase):
+    def test_acquisition_date_is_not_release_date(self):
+        root = "https://metadata.maptiles.arcgis.com/arcgis/rest/services/X/MapServer"
+        index = {
+            str(i): {"itemTitle": f"Wayback 202{i}-12-01", "metadataLayerUrl": root}
+            for i in [3, 4]
+        }
+        result = {"features": [{"attributes": {"SRC_DATE": 20220601, "SRC_DESC": "A"}}]}
+        with patch("discover.fetch", side_effect=[index, result, result]):
+            report = discover.wayback(box(1, 1, 2, 2), [])
+        self.assertEqual(len(report["candidates"]), 1)
+        item = report["candidates"][0]
+        self.assertEqual(item["capture"], "2022-06-01")
+        self.assertEqual(len(item["releases"]), 2)
+
+    def test_metadata_request_is_bounded(self):
+        roi = box(1, 1, 2, 2)
+        with patch("discover.fetch", return_value={"features": []}) as fetch:
+            discover.stac(
+                roi, discover.EARTH_SEARCH, "sentinel-2-l2a", date(2024, 1, 31)
+            )
+            self.assertEqual(fetch.call_args.kwargs["limit"], 50)
+            self.assertEqual(
+                fetch.call_args.kwargs["datetime"],
+                "2024-01-01T00:00:00Z/2024-03-01T23:59:59Z",
+            )
+            with self.assertRaises(ValueError):
+                discover.stac(roi, "file:///path", "bad", None)
+            fetch.assert_called_once()

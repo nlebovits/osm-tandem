@@ -98,7 +98,7 @@ async function asset(url){
 }
 export async function makeTask(boundary,notes,includeSample,{imagery,file,viewImage,evidence=[]}={}){
   checkArea(boundary);
-  const paths=['LICENSE','SKILL.md','requirements.txt','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
+  const paths=['LICENSE','SKILL.md','pyproject.toml','uv.lock','scripts/discover.py','scripts/registration.py','scripts/edges.py','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
   const files=await Promise.all(paths.map(async path=>[path,await asset('../'+path)]));
   const request={
     task:'Trace all visible permanent buildings in the boundary for human review.',

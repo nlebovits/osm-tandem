@@ -16,7 +16,7 @@ def from_geojson(sources, cell):
     from shapely import total_bounds, transform
 
     raw = {}
-    for key, source in zip(["a", "b"], sources):
+    for key, source in zip(["a", "b"], sources, strict=False):
         raw[key] = []
         if source.get("type") != "FeatureCollection":
             raise ValueError("Provide a roof GeoJSON FeatureCollection")
@@ -64,7 +64,7 @@ def from_geojson(sources, cell):
             )
     data["bounds"] = [
         (math.floor(min(v) / cell) if i < 2 else math.ceil(max(v) / cell)) * cell
-        for i, v in enumerate(zip(*bounds))
+        for i, v in enumerate(zip(*bounds, strict=True))
     ]
     return data, unproject
 

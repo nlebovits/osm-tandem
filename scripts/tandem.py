@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import json
 import math
 from datetime import date
@@ -122,6 +123,8 @@ def prepare(args):
                 "Use a distinct --history YYYY-MM-DD=image.tif per capture."
             )
         dates[day] = Path(path)
+    if len(dates) > 1 and args.registration != "off":
+        from edges import History
     offsets = {}
     for value in args.offset:
         day, _, pair = value.partition("=")
@@ -164,6 +167,7 @@ def prepare(args):
             folder = out / key
             folder.mkdir()
             tile = {"id": key, "left": x - pad, "top": y + pad, "row": row, "col": col}
+            history = None
             for day, path in dates.items():
                 with rasterio.open(path) as src:
                     # To move the image east and north, sample west and south.
@@ -172,6 +176,10 @@ def prepare(args):
                 if day == args.date:
                     im.save(folder / "plain.png")
                     grid(im, margin).save(folder / "grid.png")
+                    if len(dates) > 1 and args.registration != "off":
+                        history = History(
+                            folder, tile, crs, size, im, mask, args.registration
+                        )
                     tile["missing_fraction"] = round(
                         float(mask[margin : px - margin, margin : px - margin].mean()),
                         5,
@@ -180,6 +188,16 @@ def prepare(args):
                     hist = folder / "history"
                     hist.mkdir(exist_ok=True)
                     im.save(hist / f"{day}.png")
+                    if history is not None:
+                        history.add(day, im, mask, day in offsets)
+            if history is not None:
+                report = history.finish()
+                save(folder / "registration.json", report)
+                tile["registration"] = {
+                    "aligned": report["aligned"],
+                    "persistent_pixels": report["persistent_pixels"],
+                }
+                del history
             if args.ndvi:
                 with rasterio.open(args.ndvi) as src:
                     sheet(src, crs, x - pad, y + pad, size, px, True).save(
@@ -213,6 +231,7 @@ def prepare(args):
             "ndviDate": args.ndvi_date,
             "offsetsEastNorth": offsets,
             "captures": {k: v.name for k, v in dates.items()},
+            "registration": args.registration if len(dates) > 1 else "off",
             "crs": crs.to_string(),
             "boundary": mapping(area),
             "left": left,
@@ -321,6 +340,44 @@ def assemble(args):
         + base64.b64encode((job / "preview.jpg").read_bytes()).decode()
     )
     gaps = [t["id"] for t in meta["tiles"] if t["missing_fraction"]]
+    references = []
+    registration = {}
+    description = f"Coverage gaps affect {len(gaps)} of {len(meta['tiles'])} tiles. Check seams and empty areas."
+    for tile in meta["tiles"]:
+        if "registration" in tile:
+            report = json.loads(read(job / tile["id"] / "registration.json"))
+            registration[tile["id"]] = report
+    if registration:
+        count = sum(len(r["aligned"]) for r in registration.values())
+        total = sum(len(r["captures"]) for r in registration.values())
+        description += f" {count} of {total} supporting views passed alignment and duplicate checks."
+    if args.name != "first" and any(
+        r["persistent_pixels"] for r in registration.values()
+    ):
+        from edges import suggestions
+
+        proposed = suggestions(job, meta, features, geoms, region, back)
+        if proposed:
+            layer, rows = proposed
+            references.append(layer)
+            description += " Review suggested edges in Overlay."
+            csv_path = job / (args.name + ".edges.csv")
+            geo_path = job / (args.name + ".edges.geojson")
+            if csv_path.exists() or geo_path.exists():
+                raise FileExistsError("Edge review output already exists.")
+            with csv_path.open("x", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(
+                    [
+                        "id",
+                        "side_index",
+                        "normal_offset_m",
+                        "support_before",
+                        "support_after",
+                    ]
+                )
+                writer.writerows(rows)
+            save(geo_path, layer)
     save(
         review,
         {
@@ -328,16 +385,17 @@ def assemble(args):
             "source": meta["source"],
             "date": meta["date"],
             "boundary": meta["boundary"],
-            "description": f"{len(meta['tiles'])} tiles. {len(gaps)} with coverage gaps. Check seams and empty areas.",
+            "description": description,
             "partialTiles": gaps,
             "evidence": {
                 "history": [day for day in meta["captures"] if day != meta["date"]],
                 "ndviDate": meta.get("ndviDate"),
                 "offsetsEastNorth": meta.get("offsetsEastNorth", {}),
+                "registration": registration,
             },
             "photo": {"data": photo, "corners": meta["corners"]},
             "draft": fc,
-            "references": [],
+            "references": references,
         },
     )
     save(geo, fc)
@@ -469,6 +527,12 @@ def main():
         help="Measured correction to supporting imagery, in grid metres.",
     )
     p.add_argument("--source", required=True)
+    p.add_argument(
+        "--registration",
+        choices=("auto", "patches", "translation", "off"),
+        default="auto",
+        help="Match supporting dates automatically. Use patches to skip optional AROSICS, translation for one shift per tile, or off to keep only supplied offsets.",
+    )
     p.add_argument("--history", action="append", default=[], metavar="YYYY-MM-DD=TIFF")
     p.add_argument("--ndvi", type=Path)
     p.add_argument("--ndvi-date", type=day)

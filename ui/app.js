@@ -101,7 +101,9 @@ function openData(data,entry=null,plan=false) {
   $('open').textContent=planning?'Open draft':'Open';
   $('open').title=planning?'Open a returned draft or saved session':'Open or start a project';
   document.title=planning?'OSM Tandem · Map an area':'OSM Tandem · Footprint review';
-  db=data;current=null;resumeAfter=null;dirty(false);undo=[];tagsDirty=false;
+  db=data;current=null;
+  $('edgeFilter').hidden=!db.references.some(r=>r.kind==='edge-proposals');
+  resumeAfter=null;dirty(false);undo=[];tagsDirty=false;
   $('undo').disabled=true;$('filter').value='pending';$('frame').checked=$('footprints').checked=true;
   const place=db.study?({
     rosario:'Rosario, Argentina',pergamino:'Pergamino, Argentina',
@@ -138,6 +140,7 @@ function openData(data,entry=null,plan=false) {
 // The photo under the outlines can differ from the imagery used for tracing.
 // Keep the study ID in saved sessions. Imported layers keep their own names.
 function comparison(r,i){
+  if(r.kind==='edge-proposals')return {name:'Suggested edges',tab:'Suggested',origin:'Small adjustments supported by the target and at least two older images.'};
   const name=String(r.name||('Layer '+(i+1)));
   const number=name.slice(-1);
   if(db.study==='rosario'){
@@ -302,6 +305,7 @@ function progress(){
 }
 function matches(f){
   const filter=$('filter').value,p=f.properties;
+  if(filter==='edges')return !!f.properties.edgeMoves?.length;
   return filter==='all'||(filter==='flagged'?p.uncertain:p.status===filter);
 }
 function next(direction=1,auto=false) {
@@ -324,7 +328,8 @@ function pick(f,focus=false){
   if(focus||current)$('scroll').scrollTop=0;
   if(current)collapse(false);
   else if(compact.matches)collapse(true);
-  if(current&&map.mode!=='draft'&&map.mode!=='overlay'){map.mode='draft';layers()}
+  if(current?.properties.edgeMoves?.length&&db.references[map.layer]?.kind==='edge-proposals'){map.mode='overlay';layers()}
+  else if(current&&map.mode!=='draft'&&map.mode!=='overlay'){map.mode='draft';layers()}
   if(current&&focus)map.fit(current.geometry,true);
   else if(current)map.reveal(current.geometry);
   panel();
@@ -359,6 +364,22 @@ function showStatus(status){
   $('hold').textContent=pending?'Return to queue':'Mark pending';
   $('hold').title=pending?'Keep this roof pending and go back to the map':'Undo this decision and return to the pending queue';
 }
+// A proposal applies only to the exact outline the agent reviewed.
+function edgeChange(){
+  if(!current?.properties.edgeMoves?.length)return null;
+  const alt=db.references.find(r=>r.kind==='edge-proposals')?.features.find(f=>f.id===current.id);
+  if(!alt?.properties?.original||alt.geometry.type!=='Polygon'||alt.geometry.coordinates.length!==1)return null;
+  const ring=JSON.stringify(current.geometry.coordinates);
+  if(ring===JSON.stringify(alt.properties.original.coordinates))return {shape:alt.geometry,restore:false};
+  if(ring===JSON.stringify(alt.geometry.coordinates)&&alt.properties.original.type==='Polygon'&&alt.properties.original.coordinates?.length===1)return {shape:alt.properties.original,restore:true};
+  return null;
+}
+button('applyEdges',()=>{
+  const move=edgeChange();
+  if(!move)return;
+  checkGeometry(move.shape);
+  reshape(structuredClone(move.shape.coordinates[0].slice(0,-1)));
+});
 function panel(){
   if(location.search.includes('example=')){
     const url=new URL(location.href);
@@ -379,6 +400,9 @@ function panel(){
   $('roofID').textContent='Roof '+current.id;
   $('areaValue').textContent=area(current.geometry).toFixed(1)+' m²';
   $('evidence').textContent=[p.note,...(Array.isArray(p.flags)?p.flags:[])].filter(Boolean).join(' · ')||'Check corners, shared edges and neighboring roofs.';
+  const move=edgeChange();
+  $('applyEdges').hidden=!move;
+  if(move)$('applyEdges').textContent=move.restore?'Restore original edges':'Use suggested edges';
   showStatus(p.status);
   $('notes').value=p.reviewNote||'';$('flag').checked=p.uncertain;
   $('tags').replaceChildren();for(const [k,v] of Object.entries(p.tags))tagRow(k,v);
@@ -1045,5 +1069,5 @@ try{
 }catch(e){
   document.body.classList.remove('loading');
   $('title').textContent='Start the local server';
-  message('From the repository folder run python scripts/serve.py and open the link it prints.');
+  message('From the repository folder run uv run --locked python scripts/serve.py and open the link it prints.');
 }
