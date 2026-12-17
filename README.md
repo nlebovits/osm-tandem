@@ -4,27 +4,28 @@ Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft
 
 ## Run Tandem
 
-In Tandem, choose **Connect agent → Copy prompt**. Paste it into a signed-in [Claude Code](https://code.claude.com/docs/en/cli-reference), [Codex](https://developers.openai.com/codex/cli/) or [Gemini CLI](https://geminicli.com/docs/cli/) session on the same computer. Keep the tab open. If prompted, review the setup commands and allow the browser to connect locally.
+Paste this into [Claude Code](https://code.claude.com/docs/en/cli-reference), [Codex](https://developers.openai.com/codex/cli/) or [Gemini CLI](https://geminicli.com/docs/cli/) on your computer.
 
-The prompt asks your CLI to set up a temporary copy of Tandem with Python 3.11+. The tab connects automatically. When you choose **Start mapping**, Tandem starts a new job with the selected CLI and returns the draft here. Your conversation history stays separate.
+```text
+Start OSM Tandem on my computer from https://github.com/nlebovits/osm-tandem. Follow “Open Tandem locally” in SKILL.md, keep the server running and give me the local link. I’ll choose the area in my browser.
+```
+
+Open the link your agent returns. Tandem serves the map and starts jobs on the same computer. It detects installed CLIs and uses the one you choose when you start mapping. Each job starts a fresh CLI session, so put any mapping instructions in the browser. Your provider may process the imagery and charge for usage.
 
 <details>
-<summary>Local installation and manual connection</summary>
+<summary>Start the server yourself</summary>
 
-To run the whole app locally, activate a Python 3.11+ virtual environment and run
+Use Python 3.11+ and a signed-in coding CLI. On macOS or Linux, run
 
 ```sh
 git clone https://github.com/nlebovits/osm-tandem.git
 cd osm-tandem
-python -m pip install -r requirements.txt
-python scripts/serve.py
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python scripts/serve.py
 ```
 
-Open [Tandem](http://127.0.0.1:8000/ui/) and keep the terminal open. The local page connects directly. The agent needs vision, file access and permission to run the Python tools. Network access determines which additional sources it can find.
-
-For manual pairing with a trusted hosted UI, run `python scripts/serve.py --origin https://your-tandem-host.example` with that site's exact origin. Under **Connect agent → Manual connection**, enter the server address and printed pairing code. If your browser blocks local connections from a hosted page, open the local UI instead.
-
-The automatic prompt contains a fingerprint. The corresponding key stays in the tab's memory. Reloading the page requires a fresh prompt. The helper listens on loopback and exits after 15 minutes without contact or an active job. A manually started server runs until you stop it.
+Open the printed URL, normally [http://127.0.0.1:8000/ui/](http://127.0.0.1:8000/ui/). Keep the server running. Stop it with Ctrl+C. Use `--port 0` for a free port, or `--prefer claude`, `--prefer codex` or `--prefer gemini` to preselect an installed CLI.
 
 </details>
 
@@ -32,16 +33,16 @@ The automatic prompt contains a fingerprint. The corresponding key stays in the 
 
 1. **Find a place.** Type a neighborhood name or paste coordinates. Draw the boundary and choose **Finish**, or import a WGS84 GeoJSON polygon.
 2. **Choose imagery.** Keep the current Esri view, open a GeoTIFF or add an imagery URL. You can attach dated history and cloud-masked Sentinel-2 NDVI. The same [mapping instructions](SKILL.md) apply everywhere. The agent looks for additional sources, checks alignment and uses the best available evidence for each part of the area.
-3. **Run an agent.** Add optional instructions and choose **Run**. Check the agent, model and effort, then choose **Start mapping**. Leave the tab open. The runner accepts one task at a time, up to 512 MiB and one hour.
+3. **Run an agent.** Add optional instructions and choose **Run**. Check the agent, model and effort, then choose **Start mapping**. Leave the tab open. The local server accepts one task at a time, up to 512 MiB and one hour.
 4. **Review.** Every returned footprint starts pending. Check coverage, shared walls, missing roofs, duplicates and tags. Export approved outlines for your mapping editor.
 
 We developed this method mostly with frontier agents, usually Astra 6.3 at extra-high effort. Try other models and effort settings on a familiar block. Expect results to vary with the agent, available imagery and local conditions. We have no accuracy guarantee or controlled comparison across models.
 
-**Without a runner**, choose **Export task for a chat or CLI**. Give the ZIP and copied prompt to a vision-capable coding agent. Open the returned `reviewed.tandem.json` with **Open draft**. The ZIP includes the boundary, notes, selected inputs, skill and scripts. You can run just the static editor with `python -m http.server 8000 --bind 127.0.0.1`.
+**Using a desktop chat without a local CLI?** Choose **Export task for a chat or CLI**. Give the ZIP and copied prompt to a vision-capable coding agent. Open the returned `reviewed.tandem.json` with **Open draft**. The ZIP includes the boundary, notes, selected inputs, skill and scripts.
 
 ## Install from GitHub
 
-The ZIP works on its own. For repeated use, clone the repository into your agent’s personal skills directory. For a standalone installation, run one of these commands in a macOS or Linux terminal, then start a new session. The runner already includes the skill.
+The local app already includes the skill. To use it independently in a chat, run one of these commands in a macOS or Linux terminal, then start a new session.
 
 **[Codex](https://developers.openai.com/codex/skills/)**
 
@@ -66,7 +67,7 @@ Ask the agent to use `osm-tandem` in a fresh workspace with your boundary and im
 ## Choose imagery
 
 - **Esri World Imagery** is the initial background. A task can include a georeferenced crop of the visible map with the capture date left unknown. Large selections can lose detail at the screen zoom. Work a block at a time for sharper views. Verify that each source permits the intended processing and sharing.
-- **Your orthophoto.** Choose **Open GeoTIFF**. Use an 8-bit RGB GeoTIFF with a registered EPSG code. Enter its source and capture date if known. Starting a run sends the original file and selected attachments to your runner. For a manual ZIP, choose whether to include the original.
+- **Your orthophoto.** Choose **Open GeoTIFF**. Use an 8-bit RGB GeoTIFF with a registered EPSG code. Enter its source and capture date if known. Starting a run sends the original file and selected attachments to the local agent. For a manual ZIP, choose whether to include the original.
 - **Remote imagery.** Paste a public HTTPS cloud optimized GeoTIFF or STAC URL, or choose [Philadelphia](https://data.source.coop/nlebovits/phl-aerial-imagery/catalog.json). The browser reads visible image windows and chooses overviews by zoom. Use RGB assets with browser-readable CORS headers, HTTP range requests and a supported compression. Large static collections need a GeoParquet item index with geographic bounding boxes and item filenames matching their IDs. The ZIP references intersecting items. Verify permissions, especially for collections marked proprietary.
 - **Open aerial imagery.** Choose **Imagery → Try the Pergamino drone photo** to draw inside the open sample. Elsewhere, **Layers → Find aerial imagery** can search OpenAerialMap. The agent can use other dated sources or ask you for a GeoTIFF if coverage is missing.
 

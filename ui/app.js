@@ -1,5 +1,5 @@
 import {connect,philadelphia} from './imagery.js';
-import {agentDialog} from './agent.js';
+import {agentDialog,detectAgent} from './agent.js';
 const home={point:[-57.96140737,-34.97559045],name:'Los Hornos, La Plata, Argentina'};
 import { ReviewMap, valid, rings, areaM2, xy } from './map.js';
 import { sample, prompt, covered, sizeLabel, catalogURL, checkArea, makeTask } from './task.js';
@@ -9,6 +9,7 @@ const statuses=['pending','accepted','rejected'];
 const fc=features=>({type:'FeatureCollection',features});
 const polygon=vertices=>({type:'Polygon',coordinates:[[...vertices,vertices[0]]]});
 const button=(id,fn)=>$(id).onclick=fn;
+let canRun=false;
 let db, planning=false, current=null, changed=false, undo=[], examples=[], tagsDirty=false;
 const map=new ReviewMap({message,pick,reshape,finish,planning:()=>planning});
 const compact = window.matchMedia('(max-width: 950px)');
@@ -657,7 +658,8 @@ function startArea({boundary,point,name,blank,demo}={}){
   openData(d,null,true);
   if(db!==d)return;
   $('place').value=$('instructions').value='';
-  $('manual').open=$('evidenceFiles').open=false;
+  $('manual').open=!canRun;
+  $('evidenceFiles').open=false;
   clearEvidence();
   $('search').reset();
   $('results').replaceChildren();
@@ -819,7 +821,7 @@ function githubLinks(){
 }
 function configure(run){
   agentDialog({
-    modal,el,run,message,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
+    modal,el,run,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
     task:async()=>{
       const evidence=evidenceFiles(), area=db.boundary;
       const source=await requestSource(area,true);
@@ -1007,7 +1009,7 @@ button('help',()=>{
   el('h3','Review and edit');
   el('p','Dashed outlines need attention. Return to queue keeps a roof pending. To reopen an approved or rejected roof, select it and choose Mark pending.');
   el('p','Use Next, Previous or the arrow keys to move through the filter. Reviewed counts approved and rejected roofs. Layers lets you hide footprints without switching imagery.');
-  el('p','Choose New area to draw or import a boundary. Run an agent here or exchange a ZIP and draft with a chat agent.');
+  el('p','Choose New area to draw or import a boundary. Run the agent from the local Tandem app, or exchange a task ZIP and draft with a chat agent.');
   githubLinks();
   el('h3','Save and resume');
   el('p','Edits live in this tab. Save work downloads a JSON session with the photo, outlines, tags, notes and decisions. Reopen it with Open. Export downloads GeoJSON for GIS tools. Tandem never sends edits to OSM.');
@@ -1030,7 +1032,7 @@ window.addEventListener('keydown',e=>{
   }
 });
 try{
-  examples=await get('../examples/index.json').catch(()=>[]);
+  [canRun,examples]=await Promise.all([detectAgent(),get('../examples/index.json').catch(()=>[])]);
   const params=new URLSearchParams(location.search);
   const query=params.get('example'),roof=params.get('roof');
   const example=examples.find(e=>e.group+'/'+e.id===query);
@@ -1043,5 +1045,5 @@ try{
 }catch(e){
   document.body.classList.remove('loading');
   $('title').textContent='Start the local server';
-  message('From the repository folder run python -m http.server 8000 --bind 127.0.0.1 and open http://127.0.0.1:8000/ui/');
+  message('From the repository folder run python scripts/serve.py and open the link it prints.');
 }

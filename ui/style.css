@@ -538,7 +538,7 @@ header a { pointer-events: auto }
 #instructions { font-size: .86rem; line-height: 1.46; width: 100%; resize: vertical; min-height: 70px }
 #prepare .fine,#prompt { font-size: .82rem; line-height: 1.52; color: var(--dim); margin: 8px 0 14px }
 #prompt { padding: 10px 12px; background: #0003; border-radius: 9px; user-select: all; color: #e4ede8; margin: 12px 0 8px }
-#setupCommand { margin: 9px 0; font-size: .81rem; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
+#setupCommand { margin: 14px 0; font-size: .88rem; padding: 11px 13px; border-radius: 9px; background: #0003; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
 #newTask { margin-top: 10px; padding-block: 9px }
 @media (max-width: 1030px) {
   #steps { padding: 12px 14px; font-size: .82rem }
@@ -655,10 +655,6 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 #evidenceFiles label { overflow-wrap: anywhere; flex-wrap: wrap }
 #evidenceFiles input { display: block; font-size: .83rem }
 #clearEvidence { color: #ffda96; margin-top: 11px }
-#body details.connectionInfo { background: none; padding: 0; margin: 11px 0 0; font-size: .85rem }
-#body .connectionInfo summary { color: var(--dim); width: fit-content }
-#body .connectionInfo summary:hover { color: var(--paper) }
-#setupCommand { line-height: 1.52; padding: 11px 13px; border-radius: 9px; background: #0003 }
 #description { white-space: pre-line }
 #project p { overflow-wrap: anywhere }
 #agentNote { font-size: .84rem }

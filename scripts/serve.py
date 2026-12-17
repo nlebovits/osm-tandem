@@ -1,7 +1,6 @@
 """Serve Tandem and dispatch its mapping task to a signed-in coding agent."""
 
 import argparse
-import hashlib
 import json
 import mimetypes
 import os
@@ -12,6 +11,7 @@ import select
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -75,7 +75,7 @@ def prepare_job(archive, work):
 
 def command(agent, model, effort):
     if agent not in AGENTS or not shutil.which(agent):
-        raise ValueError("Agent is not installed on this runner.")
+        raise ValueError("Agent is not installed on this computer.")
     cmd = {
         "codex": [
             "codex",
@@ -109,8 +109,18 @@ def execute(work, conn, agent, model, effort):
     cmd = command(agent, model, effort)
     region = json.loads(read(work / "boundary.geojson"))["features"][0]["geometry"]
     start = time.monotonic()
+    # Let agent commands use the server's Python even when the agent started
+    # .venv/bin/python directly without activating the environment.
+    env = os.environ.copy()
+    env["PATH"] = (
+        str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", os.defpath)
+    )
     with subprocess.Popen(
-        cmd, cwd=work, stdin=subprocess.DEVNULL, start_new_session=os.name == "posix"
+        cmd,
+        cwd=work,
+        stdin=subprocess.DEVNULL,
+        start_new_session=os.name == "posix",
+        env=env,
     ) as proc:
         while proc.poll() is None:
             if select.select([conn], [], [], 0.6)[0] or time.monotonic() - start > 3600:
@@ -138,7 +148,7 @@ def execute(work, conn, agent, model, effort):
         gaps = work / "gaps.txt"
         if not gaps.is_file() or gaps.resolve() != gaps or gaps.stat().st_size > 8192:
             raise ValueError(
-                "No draft returned. Check the runner terminal and agent permissions."
+                "No draft returned. Check the local server terminal and agent permissions."
             )
         draft = {
             "name": "Coverage gaps",
@@ -163,39 +173,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
-        origin = self.headers.get("Origin")
-        if origin and origin == self.server.paired:
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header(
-                "Access-Control-Allow-Headers",
-                "Content-Type, X-Tandem-Run, X-Tandem-Agent, X-Tandem-Model, X-Tandem-Effort",
-            )
-            self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         super().end_headers()
-
-    def do_OPTIONS(self):
-        if (
-            not self.valid_host()
-            or not self.server.paired
-            or self.headers.get("Origin") != self.server.paired
-            or self.path not in ("/api/run", "/api/agent", "/api/pair")
-        ):
-            return self.reply(403, {})
-        self.reply(204, b"")
 
     def authenticated(self):
         origin = self.headers.get("Origin")
         key = self.headers.get("X-Tandem-Run", "").encode()
-        if not origin or not key:
-            return False
-        if origin == self.server.paired and self.server.pair_hash:
-            return secrets.compare_digest(
-                hashlib.sha256(key).hexdigest(), self.server.pair_hash
-            )
-        return origin in (self.server.paired, "http://" + self.server.host) and (
-            secrets.compare_digest(key, TOKEN.encode())
+        return origin == "http://" + self.server.host and secrets.compare_digest(
+            key, TOKEN.encode()
         )
 
     def reply(self, status, value, mime="application/json"):
@@ -213,36 +198,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.reply(403, {})
         path = urlsplit(self.path).path
-        if path == "/api/pair":
-            # Only reveal the public fingerprint. The tab holds the secret.
-            if (
-                not self.server.pair_hash
-                or self.headers.get("Origin") != self.server.paired
-            ):
-                return self.reply(403, {})
-            return self.reply(200, {"pairHash": self.server.pair_hash})
         if path == "/api/agent":
-            local = self.headers.get("Origin") in (None, "http://" + self.server.host)
-            if not local and not self.authenticated():
-                return self.reply(
-                    403,
-                    {
-                        "error": "Check the pairing code or restart the runner with this site's origin."
-                    },
-                )
+            if self.headers.get("Origin") not in (None, "http://" + self.server.host):
+                return self.reply(403, {})
             agents = [k for k in AGENTS if shutil.which(k)]
             if self.server.prefer in agents:
                 agents.remove(self.server.prefer)
                 agents.insert(0, self.server.prefer)
-            if not local or self.headers.get("X-Tandem-Run") == TOKEN:
-                self.server.last_seen = time.monotonic()
-            return self.reply(
-                200,
-                {
-                    "token": TOKEN if local else None,
-                    "agents": agents,
-                },
-            )
+            return self.reply(200, {"token": TOKEN, "agents": agents})
         if path in ("/", "/ui/"):
             path += "index.html"
         scripts = {
@@ -306,45 +269,23 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, KeyError, TypeError, AttributeError, zipfile.BadZipFile):
             self.reply(400, {"error": "Check the task files and agent installation."})
         finally:
-            self.server.last_seen = time.monotonic()
             BUSY.release()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--origin", help="Also allow this exact Tandem origin")
-    parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--pair-hash", help="SHA-256 fingerprint from the open tab")
+    parser.add_argument(
+        "--port", type=int, default=8000, help="Local port, or 0 for a free port"
+    )
     parser.add_argument("--prefer", choices=AGENTS, help="Preselect this installed CLI")
     args = parser.parse_args()
-    if args.origin and not re.fullmatch(
-        r"(?:https://[A-Za-z0-9.-]+|http://(?:localhost|127\.0\.0\.1|\[::1\]))(?::[0-9]+)?",
-        args.origin,
-    ):
-        parser.error("Use an HTTPS or localhost origin without a path.")
-    if args.pair_hash is not None and (
-        not args.origin or not re.fullmatch(r"[a-f0-9]{64}", args.pair_hash)
-    ):
-        parser.error("Use the origin and fingerprint from the Tandem prompt.")
     if args.prefer and not shutil.which(args.prefer):
         parser.error(f"Cannot find {args.prefer} on PATH.")
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.host = f"127.0.0.1:{server.server_port}"
-        server.paired = args.origin
         server.prefer = args.prefer
-        server.pair_hash = args.pair_hash
-        if args.pair_hash:
-            print(
-                f"Waiting for Tandem at {args.origin} · http://{server.host}/ui/",
-                flush=True,
-            )
-            # A background helper should go away when the tab stops checking in.
-            server.last_seen = time.monotonic()
-            server.timeout = 10
-            while BUSY.locked() or time.monotonic() - server.last_seen < 900:
-                server.handle_request()
-        else:
-            if args.origin:
-                print(f"Pairing code for {args.origin} · {TOKEN}", flush=True)
-            print(f"Open http://{server.host}/ui/ · Ctrl+C to stop", flush=True)
+        print(f"Open http://{server.host}/ui/ · Ctrl+C to stop", flush=True)
+        try:
             server.serve_forever()
+        except KeyboardInterrupt:
+            pass

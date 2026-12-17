@@ -52,7 +52,7 @@
   <div id="projectBody">
     <section id="locate">
       <h2>Map an area</h2>
-      <p>Find a neighborhood, then draw or import its boundary. An agent can trace the roofs for you to review.</p>
+      <p id="areaIntro">Find a neighborhood, then draw or import a boundary for your agent.</p>
       <form id="search" role="search">
         <input id="place" aria-label="Place or coordinates" placeholder="Search places or paste coordinates" required autocomplete="off" maxlength="220">
         <button id="find" aria-label="Find place" title="Search by name, latitude and longitude, or map link"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4 4"/></svg></button>
@@ -109,7 +109,7 @@
       <button id="editBrief" class="secondary wide">Edit task</button>
     </section>
     <div class="between" id="learn">
-      <button id="setup">Connect agent</button>
+      <button id="setup">Run locally</button>
       <a href="https://github.com/nlebovits/osm-tandem/blob/main/SKILL.md" target="_blank" rel="noopener">Methodology ↗</a>
     </div>
   </div>
