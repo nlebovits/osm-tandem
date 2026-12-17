@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSM Tandem · Footprint review</title>
+  <link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="29" height="29" aria-hidden="true">
+      <path fill="#327560" d="M2 9h12v8h9v13H2Z"/>
+      <path fill="#1d3531" d="M9 2h21v21h-5V15H16V7H9Z"/>
+      <path fill="#81ae96" d="M16 9h7v6h-7Z"/>
+    </svg>
+    OSM Tandem
+  </div>
+  <div class="divider"></div>
+  <button id="examples" class="quiet">Examples<svg viewBox="0 0 20 20"><path d="m6 8 4 4 4-4"/></svg></button>
+  <nav>
+    <button id="open" class="quiet" title="Open a session, draft or boundary, or start a new project">
+      <svg viewBox="0 0 20 20"><path d="M2 15V5a1 1 0 0 1 1-1h5l2 2h6a1 1 0 0 1 1 1v2M2 16l2-7h14l-2 7z"/></svg>Open<span> or start</span>
+    </button>
+    <button id="save" class="quiet">
+      <svg viewBox="0 0 20 20"><path d="M10 2v10m-4-4 4 4 4-4M3 12v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></svg>Save<span> work</span>
+    </button>
+    <div class="divider"></div>
+    <button class="primary" id="export">Export</button>
+  </nav>
+</header>
+<main>
+  <section class="workspace" aria-label="Map">
+    <div id="stage">
+      <canvas id="map" aria-label="Review map. Drag to pan, scroll to zoom, select a footprint to edit."></canvas>
+      <div id="seam" role="slider" tabindex="0" aria-label="Comparison divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+        <b><svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4m8-8 4 4-4 4"/></svg></b>
+      </div>
+      <div id="mode" class="floating" role="group" aria-label="Map comparison">
+        <button data-view="swipe">Swipe</button>
+        <button data-view="overlay">Overlay</button>
+        <button data-view="draft">Draft</button>
+        <button data-view="ref">Reference</button>
+        <button data-view="photo" id="background">Photo</button>
+      </div>
+      <button id="layers" class="floating" popovertarget="layerPanel" aria-label="Imagery and reference layers">
+        <svg viewBox="0 0 20 20"><path d="m2 6 8-4 8 4-8 4zM2 10l8 4 8-4M2 14l8 4 8-4"/></svg>Layers
+      </button>
+      <div id="layerPanel" popover>
+        <h3>Map layers</h3>
+        <label><input id="streets" type="checkbox">OpenStreetMap background</label>
+        <label><input type="checkbox" id="frame" checked>Show boundary</label>
+        <hr>
+        <button id="addRef">Add reference GeoJSON</button>
+        <button id="flights">Find aerial imagery</button>
+        <a id="editorLink" href="https://www.openstreetmap.org" target="_blank" rel="noopener">Inspect this location in iD</a>
+      </div>
+      <div class="mapButtons floating">
+        <button id="plus" aria-label="Zoom in"><svg viewBox="0 0 20 20"><path d="M3 10h14M10 3v14"/></svg></button>
+        <button id="minus" aria-label="Zoom out"><svg viewBox="0 0 20 20"><path d="M3 10h14"/></svg></button>
+        <button id="fit" title="Fit map" aria-label="Fit map"><svg viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg></button>
+      </div>
+      <div id="scale"></div>
+      <div id="tip" class="floating" hidden><span></span><button id="finish" class="primary">Finish</button><button id="cancel">Cancel</button></div>
+      <div class="floating" id="tools">
+        <button id="select" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="m3 2 14 7-6 2-2 6z"/></svg>Select</button>
+        <button id="trace" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M3 6h9v3h5v8H3ZM15 2v5m-2.5-2.5h5"/></svg>Roof</button>
+        <button id="area" aria-pressed="false"><svg viewBox="0 0 20 20"><path stroke-dasharray="3 4" d="M3 3h14v14H3z"/></svg>Boundary</button>
+        <div class="divider"></div>
+        <button id="undo" aria-label="Undo" title="Undo" disabled><svg viewBox="0 0 20 20"><path d="m7 4-4 4 4 4M3 8h9a5 5 0 0 1 5 5v2"/></svg></button>
+      </div>
+      <div id="osmCredit" hidden><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+    </div>
+    <div class="caption"><span id="coords"></span><span id="credit"></span></div>
+  </section>
+  <aside>
+    <div id="scroll">
+      <section id="context">
+        <div id="eyebrow"></div>
+        <h1 id="title">Loading map…</h1>
+        <div class="meta" id="source"></div>
+        <div id="legend">
+          <div class="between" id="refRow">
+            <label id="refLabel" for="layer">Reference</label>
+            <select id="layer" aria-label="Comparison layer"></select>
+          </div>
+          <div class="between"><span id="draftLabel">Draft</span><strong id="draftCount"></strong></div>
+          <div class="between"><span id="uncLabel">Uncertain</span><strong id="uncCount"></strong></div>
+        </div>
+        <p id="description"></p>
+      </section>
+      <section id="queue">
+        <div class="between"><h2>Review queue</h2><small id="progress"></small></div>
+        <div class="track"><div id="bar"></div></div>
+        <div class="between">
+          <select id="filter" aria-label="Review filter"><option value="pending">Pending</option><option value="flagged">Flagged</option><option value="accepted">Approved</option><option value="rejected">Rejected</option><option value="all">All outlines</option></select>
+          <div class="stepper">
+            <button id="prev" aria-label="Previous roof"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+            <button id="next">Next roof</button>
+          </div>
+        </div>
+      </section>
+      <div id="empty">
+        <h3>Select a roof to inspect it</h3>
+        <p>Click a draft outline or choose Next roof. Check the gaps between roofs, too.</p>
+      </div>
+      <section id="inspection" hidden>
+        <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
+        <p id="evidence"></p>
+        <div id="decide"><button id="reject">Reject</button><button id="accept" class="primary">Approve</button></div>
+        <div class="between"><small id="status"></small><button class="quiet" id="hold">Return to queue</button></div>
+        <div class="between tagHeader"><h3>OSM tags</h3><button class="quiet" id="addTag">+ Tag</button></div>
+        <div id="tags"></div>
+        <label for="notes">Reviewer note</label><textarea id="notes" rows="2" placeholder="What did you check?"></textarea>
+        <label><input type="checkbox" id="flag">Flag for another look</label>
+        <p class="hint">Drag a corner to move it. Click a midpoint to add one. Right-click a corner to remove it.</p>
+      </section>
+    </div>
+    <div id="message" role="status" aria-live="polite"></div>
+    <footer>Local edits only<button class="quiet" id="help">Help</button></footer>
+  </aside>
+</main>
+<dialog id="dialog">
+  <div class="between"><h2 id="modalTitle"></h2><button class="quiet" aria-label="Close dialog" id="close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button></div>
+  <div id="body"></div>
+</dialog>
+<input hidden id="file" type="file" accept=".json,.geojson">
+<script type="module" src="app.js"></script>
+</body>
+</html>

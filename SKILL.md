@@ -1,0 +1,68 @@
+---
+name: osm-tandem
+description: Prepare editable draft building footprints for a human OpenStreetMap mapper. Use for agent-assisted rooftop tracing within a boundary, blind independent passes, historical imagery reconciliation, Sentinel-2 vegetation checks, aerial imagery discovery, and prioritizing human review.
+---
+
+# OSM Tandem
+
+Deliver a local review session and a draft GeoJSON. Leave every new outline pending. The human mapper controls approval and any subsequent OSM edit.
+
+## Set the task
+
+1. Obtain a local WGS84 GeoJSON boundary, the observation date, and an imagery source with a known capture date. Accept a boundary exported by the UI. Work on one neighborhood at a time. If the requested unit is unclear, use a distinct visible permanent roofed structure, including detached outbuildings. A visible roof cannot establish dwelling count, occupancy, or entrances.
+2. Check for higher resolution coverage. In the UI choose **Imagery & reference layers → Find aerial imagery**, or run `python scripts/aerial.py boundary.geojson catalog.parquet` on a local GeoParquet STAC snapshot. Check the actual footprint, flight interval, resolution, source and license. A catalog hit alone is insufficient. Prefer the clearest suitably dated source. In a blind satellite trial, reserve aerial references until results have been frozen.
+3. Record the provider, item identifier, acquisition date, attribution and permitted use. Only use sources cleared for the intended processing. Where a basemap is available for human tracing only, keep that imagery in the mapping editor. Help the person inspect vector disagreements, tags and coverage there. Do not fetch those tiles for agents. The bundled comparison images are examples. They do not establish eligibility to contribute any particular feature.
+4. Use the best available native imagery. Separate archive publication dates from capture dates. Deduplicate repeated captures. Check the offsets of roads and other stable features at several locations. Register the views before tracing, check residual differences on other landmarks and retain the original coordinate transforms. Do not move roofs individually to improve agreement. If an offset is as wide as a suspected gap, mark the seam uncertain.
+5. For a human contribution project, consult the mapper's local conventions and check current OSM coverage. Keep an existing footprint layer separate until the drawing pass is complete. Never seed a blind pass with OSM, Overture, VIDA, field totals or previous predictions.
+
+## Prepare a project
+
+Run commands from this repository's root with the dependencies in `requirements.txt`. Use a fresh directory per run. Paths and dates below illustrate the interface. Use the user's files.
+
+```sh
+python scripts/tandem.py prepare boundary.geojson target.tif work/block-a \
+  --source "Provider and image ID" --date 2025-03-15 \
+  --history 2023-08-02=earlier.tif \
+  --ndvi vegetation.tif --ndvi-date 2025-03-14
+```
+
+- Inputs are local georeferenced 8-bit RGB GeoTIFFs. Repeat `--history` for additional dates. Omit unavailable layers. Reprojection puts all views on one grid. It does not fix a provider's positional error. Record missing coverage and weak alignment.
+- The default grid has 60 m ownership squares, 20 m of padding on each side and a 1,000 px drawing canvas. The 10 cm drawing interval adds no detail to the source. Check `job.json` for the actual pixel scale and margin. Increase padding for long structures. Each tile has a clean view and a grid. The cyan square marks the core. Give a mapper only its assigned tile and source details. For larger jobs, distribute batches across independent contexts. Use only the available agent runtime and the user's authorized data.
+- Prefer a clear Sentinel-2 L2A observation close to the target date. Prepare NDVI from local B04, B08 and scene classification rasters. Supply the actual reflectance scale and additive offset from the product metadata. For example, for an already harmonized product with scale 0.0001 and zero offset, run `python scripts/tandem.py ndvi B04.tif B08.tif SCL.tif vegetation.tif --scale 0.0001 --offset 0`. Use matching red and NIR grids. The script retains scene classes 4–6. On the cue sheet, green indicates NDVI ≥0.48, light green >0.30, tan lower values and charcoal missing or masked data. A 10 m pixel can contain several roofs, a tree and bare ground. Use vegetation as context only. Avoid automated rejection, synthetic detail and inferred canopy masks.
+
+## Give the mapper this brief
+
+> Trace every distinct permanent roofed structure touching the cyan core. Follow its full outline beyond the core. Do not invent geometry outside coverage. Work systematically across the tile, then scan courtyards, trees, fences and the empty spaces between your outlines. Include detached outbuildings. Exclude vehicles, open yards, tarps, pools, walls and exposed foundations. Compare several nearby roofs to infer cast-shadow direction for this date. Follow the eave rather than the shadow. Check pale gray surfaces, rusty metal and dark roofs against neighborhood texture and orientation.
+>
+> Follow the outside perimeter first. Inspect about one metre on either side for dull extensions, setbacks and recessed corners. Keep the last defensible eave when the boundary is unclear. Follow dark stripes to both ends. A stripe ending inside a roof can be a ridge. Require evidence such as an open gap, independent eave, separate wall shadow or wall running into the yard before splitting. Color alone is insufficient. Never guess how many households live under a roof.
+>
+> Use the native drawing coordinates from the top left, x right and y down. Save a JSON array with a unique ID per outline, a simple exterior ring, a boolean uncertainty flag and a concise note. Keep evidence for uncertain calls. Save an empty array only after inspecting a covered tile with no roofs. Check your own outline overlay and correct crossed edges, duplicates, missed candidates and poor corners before freezing the single-date pass.
+
+Example record for a tile's `first.json` file:
+
+```json
+[{"id":"r1","xy":[[280,260],[354,262],[350,340],[276,338]],"uncertain":true,"note":"A tree obscures the northwest eave."}]
+```
+
+## Reconcile all available dates
+
+Keep the first drawing intact. Give the reviewer the same target, the first drawing, the available historical views and the vegetation context. For a second independent run, keep all first-run decisions hidden until that run is complete.
+
+> Compare the entire sequence, including gaps and marginal candidates. Recheck a roof beneath deciduous trees on the clearest date. When two older freestanding roofs later touch, inspect the fixed eaves and wall shadows before deciding to keep two. A continuous extension may remain one roof. Exclude later additions from earlier dates. Investigate apparent disappearances using alternative explanations such as shadow, canopy and offsets. Check apparent gaps against the original. Keep ambiguous structures flagged. Do not force monotonic growth.
+
+Save each tile's final array as `reviewed.json` even if unchanged. Preserve IDs where possible. Record changed IDs, relevant dates and reasons in notes, including lineage on merges and splits. Keep a separate local record of removed candidates. With no usable history, record that limitation and retain the inspected single-date pass. For multiyear comparisons, keep grouping-only count judgments separate from geometry. A count does not justify an invisible dividing line.
+
+For a detailed review of independently drawn years, use `python scripts/review.py captures.json work/sheets`. It accepts a JSON array of records with `date`, relative `image` path, pixel `offset` [dx,dy] to add, and `roofs` arrays in the format above. Use [0,0] on prealigned captures. The helper produces before/after image sheets and a decision ledger. Inspect chains of linked outlines and the gaps outside all groups.
+
+## Assemble and hand off
+
+```sh
+python scripts/tandem.py assemble work/block-a --name first
+python scripts/tandem.py assemble work/block-a --name reviewed
+python scripts/disagreement.py work/block-a/reviewed.geojson work/block-a/checks.csv
+```
+
+- Require every tile. Inspect missing pixels, edges and adjacent tiles. The assembler assigns by full-polygon centroid and flags internal overlaps above 0.01 m². This ownership rule cannot resolve two slightly different centroids across a seam. Review those manually. Keep holes and complex existing objects in the reference layer.
+- When there are two independent reviewed maps, pass the other GeoJSON to `disagreement.py` with `--second` and a fresh CSV path. Examine the largest area differences and any one-to-many matches. With one run, the CSV prioritizes concentrations of edges. Always scan apparently empty areas and sample agreements. Both mappers may miss the same roof.
+- Open `reviewed.tandem.json` in the UI. Add a current local OSM building GeoJSON as a reference. Check duplicates, shifted blocks, shared walls, roads and existing tags. Preserve existing object identity and history in the actual OSM editor. Treat overlap as a review signal.
+- Report source dates, coverage gaps, draft count, uncertain count, review notes and filenames. Return the draft to the mapper for corrections. Do not approve on the mapper's behalf, automate uploads or use a reviewed count as proof of accuracy.
