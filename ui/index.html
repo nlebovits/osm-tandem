@@ -39,6 +39,10 @@
     <button id="open" class="badge" title="Open or start a project">Open</button>
     <button id="save" class="badge" aria-label="Save work" title="Download a JSON session to resume later with Open">Save<span> work</span></button>
     <button id="export" class="badge">Export</button>
+    <select id="language" class="badge" aria-label="Language" title="Language">
+      <option value="en" lang="en" aria-label="English">EN</option>
+      <option value="es" lang="es" aria-label="Español">ES</option>
+    </select>
     <button id="fullscreen" class="badge" title="Full screen" aria-label="Full screen">
       <svg viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5M3 12v5h5m4 0h5v-5"/></svg>
     </button>
@@ -110,7 +114,7 @@
     </section>
     <div class="between" id="learn">
       <button id="setup">Run locally</button>
-      <a href="https://github.com/nlebovits/osm-tandem/blob/main/SKILL.md" target="_blank" rel="noopener">Methodology ↗</a>
+      <a id="methodology" href="https://github.com/nlebovits/osm-tandem/blob/main/SKILL.md" target="_blank" rel="noopener">Methodology ↗</a>
     </div>
   </div>
 </aside>
@@ -213,7 +217,7 @@
   <div><span id="credit"></span><span id="imageryCredit" hidden></span><span id="osmCredit" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></div>
   <span id="coords"></span>
 </footer>
-<dialog id="dialog">
+<dialog id="dialog" aria-labelledby="modalTitle">
   <div class="between"><h2 id="modalTitle"></h2><button aria-label="Close dialog" id="close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button></div>
   <div id="body"></div>
 </dialog>

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+from language import tr
 from PIL import Image, ImageDraw
 from pyproj import CRS, Transformer
 from rasterio.enums import Resampling
@@ -39,11 +40,21 @@ def boundary(path):
         p.geom_type not in {"Polygon", "MultiPolygon"} or not p.is_valid or p.is_empty
         for p in polys
     ):
-        raise ValueError("Provide valid WGS84 Polygon or MultiPolygon boundaries.")
+        raise ValueError(
+            tr(
+                "Provide valid WGS84 Polygon or MultiPolygon boundaries.",
+                "Indicá límites válidos de tipo Polygon o MultiPolygon en WGS84.",
+            )
+        )
     area = union_all(polys)
     w, s, e, n = area.bounds
     if not (-180 <= w < e <= 180 and -80 <= s < n <= 84) or max(e - w, n - s) > 2:
-        raise ValueError("Use a local neighborhood in WGS84 longitude, latitude.")
+        raise ValueError(
+            tr(
+                "Use a local neighborhood in WGS84 longitude, latitude.",
+                "Indicá un área del tamaño de un barrio con longitud y latitud en WGS84.",
+            )
+        )
     return area
 
 
@@ -75,7 +86,12 @@ def sheet(src, crs, left, top, size, pixels, ndvi=False):
             ]
             return Image.fromarray(im)
         if src.count < 3 or src.dtypes[0] != "uint8":
-            raise ValueError("Supply an 8-bit RGB GeoTIFF with bands R,G,B.")
+            raise ValueError(
+                tr(
+                    "Supply an 8-bit RGB GeoTIFF with bands R,G,B.",
+                    "Indicá un GeoTIFF RGB de 8 bits con bandas R,G,B.",
+                )
+            )
         rgb = vrt.read([1, 2, 3]).transpose((1, 2, 0))
         missing = vrt.dataset_mask() == 0
         rgb[missing] = [0, 0, 0]
@@ -111,7 +127,12 @@ def prepare(args):
     home = project(crs, 4326)
     side, pad, px = args.cell, args.pad, args.pixels
     if not (side > 0 and pad >= 0 and 256 <= px <= 4096):
-        raise ValueError("Check cell, padding and pixel dimensions.")
+        raise ValueError(
+            tr(
+                "Check cell, padding and pixel dimensions.",
+                "Revisá el tamaño de celda, el margen y las dimensiones en píxeles.",
+            )
+        )
     size = side + 2 * pad
     margin = round(pad * px / size)
     dates = {args.date: args.rgb}
@@ -120,7 +141,10 @@ def prepare(args):
         day = date.fromisoformat(day).isoformat()
         if not sep or day in dates:
             raise ValueError(
-                "Use a distinct --history YYYY-MM-DD=image.tif per capture."
+                tr(
+                    "Use a distinct --history YYYY-MM-DD=image.tif per capture.",
+                    "Usá un --history YYYY-MM-DD=image.tif distinto por captura.",
+                )
             )
         dates[day] = Path(path)
     if len(dates) > 1 and args.registration != "off":
@@ -129,19 +153,36 @@ def prepare(args):
     for value in args.offset:
         day, _, pair = value.partition("=")
         if day == args.date or day not in dates or day in offsets:
-            raise ValueError("Set one offset for each adjusted supporting date only.")
+            raise ValueError(
+                tr(
+                    "Set one offset for each adjusted supporting date only.",
+                    "Indicá un solo desplazamiento por fecha de apoyo que quieras ajustar.",
+                )
+            )
         east, north = map(float, pair.split(","))
         if not math.isfinite(east + north):
-            raise ValueError("Offsets must be finite metres.")
+            raise ValueError(
+                tr(
+                    "Offsets must be finite metres.",
+                    "Indicá desplazamientos finitos en metros.",
+                )
+            )
         offsets[day] = (east, north)
     for path in [*dates.values(), *([args.ndvi] if args.ndvi else [])]:
         if not path.is_file():
-            raise ValueError(f"Local raster missing: {path}")
+            raise ValueError(
+                tr(f"Local raster missing: {path}", f"Falta el ráster local {path}")
+            )
         with rasterio.open(path) as src:
             if not src.crs:
-                raise ValueError(f"Missing CRS: {path}")
+                raise ValueError(tr(f"Missing CRS: {path}", f"Falta el CRS de {path}"))
     if bool(args.ndvi) != bool(args.ndvi_date):
-        raise ValueError("Provide both --ndvi and --ndvi-date.")
+        raise ValueError(
+            tr(
+                "Provide both --ndvi and --ndvi-date.",
+                "Indicá tanto --ndvi como --ndvi-date.",
+            )
+        )
     left, bottom, right, top = region.bounds
 
     # GeoJSON round trips can turn 60 m into 60.0007 m. Ignore sub-pixel
@@ -152,7 +193,10 @@ def prepare(args):
     cols, rows = cell_count(right - left), cell_count(top - bottom)
     if rows * cols > args.max_tiles:
         raise ValueError(
-            f"Grid spans {rows * cols} cells. Check bounds or raise --max-tiles."
+            tr(
+                f"Grid spans {rows * cols} cells. Check bounds or raise --max-tiles.",
+                f"La grilla abarca {rows * cols} celdas. Revisá los límites o aumentá --max-tiles.",
+            )
         )
     out = args.job
     out.mkdir(parents=True, exist_ok=False)
@@ -206,7 +250,10 @@ def prepare(args):
             tiles.append(tile)
     if not tiles or all(t["missing_fraction"] == 1 for t in tiles):
         raise ValueError(
-            "No visible target pixels inside the work grid. Check the image extent."
+            tr(
+                "No visible target pixels inside the work grid. Check the image extent.",
+                "No se ven píxeles de la imagen objetivo dentro de la grilla. Revisá el área de cobertura de la imagen.",
+            )
         )
     preview = max(right - left, top - bottom) + 2 * pad
     with rasterio.open(args.rgb) as src:
@@ -245,8 +292,12 @@ def prepare(args):
             "tiles": tiles,
         },
     )
+    partial = sum(t["missing_fraction"] > 0 for t in tiles)
     print(
-        f"{len(tiles)} tiles, {sum(t['missing_fraction'] > 0 for t in tiles)} with gaps. See {out / 'job.json'}."
+        tr(
+            f"Prepared {len(tiles)} {'tile' if len(tiles) == 1 else 'tiles'}. {partial} with gaps. See {out / 'job.json'}.",
+            f"Se prepararon {len(tiles)} teselas. Hay {partial} con cobertura incompleta. Consultá {out / 'job.json'}.",
+        )
     )
 
 
@@ -266,23 +317,36 @@ def assemble(args):
             continue
         rows = json.loads(read(path))
         if not isinstance(rows, list):
-            raise TypeError(f"{path} must be a JSON array")
+            raise TypeError(
+                tr(
+                    f"{path} must be a JSON array",
+                    f"{path} debe contener un arreglo JSON",
+                )
+            )
         ids = set()
         for row in rows:
             if not isinstance(row.get("id"), (str, int)) or not str(row["id"]).strip():
-                raise ValueError(f"Missing roof ID in {path}")
+                raise ValueError(
+                    tr(f"Missing roof ID in {path}", f"Falta un ID de techo en {path}")
+                )
             key = t["id"] + "-" + str(row["id"])
             if key in ids:
-                raise ValueError(f"Duplicate ID {key}")
+                raise ValueError(tr(f"Duplicate ID {key}", f"ID duplicado {key}"))
             ids.add(key)
             xy = row["xy"]
             if len(xy) < 3 or not all(0 <= x <= px and 0 <= y <= px for x, y in xy):
-                raise ValueError(f"Out of frame {key}")
+                raise ValueError(
+                    tr(f"Out of frame {key}", f"Contorno fuera de la imagen {key}")
+                )
             g = Polygon([(t["left"] + x * scale, t["top"] - y * scale) for x, y in xy])
             if len(set(map(tuple, xy))) < len(xy) - int(xy[0] == xy[-1]):
-                raise ValueError(f"Repeated vertex in {key}")
+                raise ValueError(
+                    tr(f"Repeated vertex in {key}", f"Vértice repetido en {key}")
+                )
             if not g.is_valid or g.is_empty or not g.area:
-                raise ValueError(f"Invalid outline {key}")
+                raise ValueError(
+                    tr(f"Invalid outline {key}", f"Contorno inválido {key}")
+                )
             x, y = g.centroid.coords[0]
             col = math.floor((x - meta["left"]) / meta["cell"] + 1e-10)
             r = math.floor((meta["top"] - y) / meta["cell"] + 1e-10)
@@ -294,9 +358,19 @@ def assemble(args):
             if t["missing_fraction"]:
                 flags.append("Partial tile coverage")
             if not isinstance(row.get("uncertain"), bool):
-                raise TypeError(f"Set uncertain true or false on {key}")
+                raise TypeError(
+                    tr(
+                        f"Set uncertain true or false on {key}",
+                        f"Usá true o false en uncertain para {key}",
+                    )
+                )
             if row["uncertain"] and not row.get("note"):
-                raise ValueError(f"Explain uncertainty on {key}")
+                raise ValueError(
+                    tr(
+                        f"Explain uncertainty on {key}",
+                        f"Explicá la incertidumbre del contorno {key}",
+                    )
+                )
             props = {
                 "status": "pending",
                 "uncertain": row["uncertain"],
@@ -317,7 +391,10 @@ def assemble(args):
             )
             geoms.append(g)
     if missing:
-        raise ValueError("Missing tile results: " + ", ".join(missing))
+        raise ValueError(
+            tr("Missing tile results: ", "Faltan resultados para estas teselas: ")
+            + ", ".join(missing)
+        )
     tree = STRtree(geoms)
     for i, g in enumerate(geoms):
         for j in tree.query(g):
@@ -334,7 +411,12 @@ def assemble(args):
     review = job / (args.name + ".tandem.json")
     geo = job / (args.name + ".geojson")
     if review.exists() or geo.exists():
-        raise FileExistsError("Use a new pass name to preserve existing files.")
+        raise FileExistsError(
+            tr(
+                "Use a new pass name to preserve existing files.",
+                "Usá otro nombre de pasada para conservar los archivos existentes.",
+            )
+        )
     photo = (
         "data:image/jpeg;base64,"
         + base64.b64encode((job / "preview.jpg").read_bytes()).decode()
@@ -342,7 +424,10 @@ def assemble(args):
     gaps = [t["id"] for t in meta["tiles"] if t["missing_fraction"]]
     references = []
     registration = {}
-    description = f"Coverage gaps affect {len(gaps)} of {len(meta['tiles'])} tiles. Check seams and empty areas."
+    description = tr(
+        f"Coverage gaps affect {len(gaps)} of {len(meta['tiles'])} tiles. Check seams and empty areas.",
+        f"Teselas con cobertura parcial o sin imágenes: {len(gaps)} de {len(meta['tiles'])}. Revisá las uniones y las zonas vacías.",
+    )
     for tile in meta["tiles"]:
         if "registration" in tile:
             report = json.loads(read(job / tile["id"] / "registration.json"))
@@ -350,7 +435,10 @@ def assemble(args):
     if registration:
         count = sum(len(r["aligned"]) for r in registration.values())
         total = sum(len(r["captures"]) for r in registration.values())
-        description += f" {count} of {total} supporting views passed alignment and duplicate checks."
+        description += tr(
+            f" {count} of {total} supporting views passed alignment and duplicate checks.",
+            f" {count} de {total} imágenes de apoyo pasaron los controles de alineación y duplicados.",
+        )
     if args.name != "first" and any(
         r["persistent_pixels"] for r in registration.values()
     ):
@@ -360,11 +448,19 @@ def assemble(args):
         if proposed:
             layer, rows = proposed
             references.append(layer)
-            description += " Review suggested edges in Overlay."
+            description += tr(
+                " Review suggested edges in Overlay.",
+                " Elegí Superponer para revisar los bordes sugeridos.",
+            )
             csv_path = job / (args.name + ".edges.csv")
             geo_path = job / (args.name + ".edges.geojson")
             if csv_path.exists() or geo_path.exists():
-                raise FileExistsError("Edge review output already exists.")
+                raise FileExistsError(
+                    tr(
+                        "Edge review output already exists.",
+                        "Ya existen archivos de revisión de bordes.",
+                    )
+                )
             with csv_path.open("x", encoding="utf-8", newline="") as stream:
                 writer = csv.writer(stream)
                 writer.writerow(
@@ -399,7 +495,12 @@ def assemble(args):
         },
     )
     save(geo, fc)
-    print(f"{len(features)} outlines. Open {review} in the review UI.")
+    print(
+        tr(
+            f"{len(features)} {'outline' if len(features) == 1 else 'outlines'}. Open {review} in the review UI.",
+            f"{len(features)} contornos. Abrí {review} en la interfaz de revisión.",
+        )
+    )
 
 
 def ndvi(args):
@@ -409,9 +510,14 @@ def ndvi(args):
         rasterio.open(args.scl) as s,
     ):
         if not (r.crs and n.crs and s.crs):
-            raise ValueError("Missing band CRS.")
+            raise ValueError(tr("Missing band CRS.", "Falta el CRS de una banda."))
         if r.crs != n.crs or r.shape != n.shape or r.transform != n.transform:
-            raise ValueError("Red and NIR must share a grid.")
+            raise ValueError(
+                tr(
+                    "Red and NIR must share a grid.",
+                    "Las bandas roja y NIR deben compartir la misma grilla.",
+                )
+            )
         profile = {
             "driver": "GTiff",
             "height": r.height,
@@ -462,7 +568,12 @@ def sample(args):
     request = json.loads(read(Path("request.json")))
     meta = request.get("sample") or request.get("imagery", {})
     if meta.get("file") not in ("sample.webp", "view.png"):
-        raise ValueError("No map crop attached. Use an available RGB GeoTIFF.")
+        raise ValueError(
+            tr(
+                "No map crop attached. Use an available RGB GeoTIFF.",
+                "Falta el recorte de mapa. Usá un GeoTIFF RGB disponible.",
+            )
+        )
     if args.out.exists():
         raise FileExistsError(args.out)
     with Image.open(meta["file"]) as image:
@@ -499,15 +610,28 @@ def sample(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Prepará láminas de imágenes y reconstruí polígonos completos de techos a partir de trazados.",
+        )
+    )
     sub = parser.add_subparsers(required=True)
     p = sub.add_parser(
-        "sample", help="Convert the attached map view or sample to GeoTIFF."
+        "sample",
+        help=tr(
+            "Convert the attached map view or sample to GeoTIFF.",
+            "Convertí a GeoTIFF la vista del mapa adjunta o la muestra.",
+        ),
     )
     p.set_defaults(func=sample)
     p.add_argument("out", type=Path)
     p = sub.add_parser(
-        "prepare", help="Make overlapping, georeferenced tracing sheets."
+        "prepare",
+        help=tr(
+            "Make overlapping, georeferenced tracing sheets.",
+            "Prepará láminas de trazado georreferenciadas y superpuestas.",
+        ),
     )
     p.set_defaults(func=prepare)
     for arg in ("area", "rgb", "job"):
@@ -524,14 +648,20 @@ def main():
         action="append",
         default=[],
         metavar="YYYY-MM-DD=EAST,NORTH",
-        help="Measured correction to supporting imagery, in grid metres.",
+        help=tr(
+            "Measured correction to supporting imagery, in grid metres.",
+            "Corrección medida para las imágenes de apoyo, en metros de la grilla.",
+        ),
     )
     p.add_argument("--source", required=True)
     p.add_argument(
         "--registration",
         choices=("auto", "patches", "translation", "off"),
         default="auto",
-        help="Match supporting dates automatically. Use patches to skip optional AROSICS, translation for one shift per tile, or off to keep only supplied offsets.",
+        help=tr(
+            "Match supporting dates automatically. Use patches to skip optional AROSICS, translation for one shift per tile, or off to keep only supplied offsets.",
+            "Alineá automáticamente las fechas de apoyo. Usá patches para omitir AROSICS, translation para aplicar un solo desplazamiento por tesela u off para usar solo los desplazamientos indicados.",
+        ),
     )
     p.add_argument("--history", action="append", default=[], metavar="YYYY-MM-DD=TIFF")
     p.add_argument("--ndvi", type=Path)
@@ -540,13 +670,25 @@ def main():
     p.add_argument("--pad", type=int, default=20)
     p.add_argument("--pixels", type=int, default=1000)
     p.add_argument("--max-tiles", type=int, default=1000)
-    p = sub.add_parser("assemble", help="Collect drawings using centroid ownership.")
+    p = sub.add_parser(
+        "assemble",
+        help=tr(
+            "Collect drawings using centroid ownership.",
+            "Reuní los trazados y asigná cada contorno según su centroide.",
+        ),
+    )
     p.set_defaults(func=assemble)
     p.add_argument("job", type=Path)
     p.add_argument(
         "--name", default="reviewed", choices=["first", "reviewed", "second"]
     )
-    p = sub.add_parser("ndvi", help="Compute masked NDVI using Sentinel-2 L2A bands.")
+    p = sub.add_parser(
+        "ndvi",
+        help=tr(
+            "Compute masked NDVI using Sentinel-2 L2A bands.",
+            "Calculá NDVI enmascarado con bandas de Sentinel-2 L2A.",
+        ),
+    )
     p.set_defaults(func=ndvi)
     for arg in ("red", "nir", "scl", "out"):
         p.add_argument(arg, type=Path)

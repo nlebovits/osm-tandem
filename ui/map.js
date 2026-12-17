@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Display in spherical Mercator. Coordinates in files always stay in WGS84.
 const R = 6378137, DEG = Math.PI / 180, world = 2 * Math.PI * R;
 const $ = id => document.getElementById(id);
@@ -75,7 +76,7 @@ export class ReviewMap {
     if(data.photo){
       const image=new Image();
       image.onload=()=>this.draw();
-      image.onerror=()=>this.actions.message('Unable to load background photo.');
+      image.onerror=()=>this.actions.message(t('Unable to load background photo.'));
       this.photo=image;
       image.src=data.photo.data;
     }
@@ -274,7 +275,7 @@ export class ReviewMap {
           if(tile.naturalWidth)this.requestDraw();
           else if(!this.tileError){
             this.tileError=true;
-            this.actions.message('Some map tiles are unavailable. Try a different source under Layers.');
+            this.actions.message(t('Some map tiles are unavailable. Try a different source under Layers.'));
           }
         }
         this.pump();
@@ -373,7 +374,7 @@ export class ReviewMap {
     }
     const credit=$('imageryCredit');
     if(remote&&this.base!=='osm'){
-      const label=(split?' · ':'')+(release?'Esri Wayback '+release:'Esri World Imagery · current')+' · Esri, Vantor, Earthstar Geographics, GIS community';
+      const label=(split?' · ':'')+(release?'Esri Wayback '+release:t('Esri World Imagery · current'))+' · Esri, Vantor, Earthstar Geographics, GIS community';
       if(credit.textContent!==label)credit.textContent=label;
     }
     credit.hidden=this.base!=='raster'&&(!remote||this.base==='osm');
@@ -383,7 +384,7 @@ export class ReviewMap {
     const showDraft=visible&&this.mode!=='ref';
     for(const [id,side] of [['refLabel','Left'],['draftLabel','Right']]){
       const label=$(id);
-      const text=(this.mode==='swipe'&&w>620?side+' · ':'')+(label.dataset.name||'');
+      const text=(this.mode==='swipe'&&w>620?t(side)+' · ':'')+(label.dataset.name||'');
       if(label.textContent!==text)label.textContent=text;
     }
     $('refLabel').hidden=!showRef;

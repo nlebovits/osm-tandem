@@ -1,3 +1,4 @@
+import { getLanguage, locale, t } from './i18n.js';
 import { rings, valid, xy, areaM2 } from './map.js';
 
 // The default open photo. Exclude map tiles, comparison outlines and decisions.
@@ -24,21 +25,21 @@ export function bounds(g){
 export function checkArea(g){
   const [w,s,e,n]=bounds(g);
   if(w>=e||s>=n||s< -80||n>84||w< -180||e>180||e-w>2||n-s>2)
-    throw Error('Choose a neighborhood between 80° S and 84° N, at most 2° across.');
+    throw Error(t('Choose a neighborhood between 80° S and 84° N, at most 2° across.'));
   for(const ring of rings(g)){
     if(ring.length<4||ring.some(([x,y])=>!Number.isFinite(x)||!Number.isFinite(y))||
        ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1]||
        (ring.length<2500&&!valid(ring.slice(0,-1))))
-      throw Error('Use closed polygons without crossings or repeated corners.');
+      throw Error(t('Use closed polygons without crossings or repeated corners.'));
   }
 }
 export function sizeLabel(g){
   const parts=g.type==='Polygon'?[g.coordinates]:g.coordinates;
   let m=0;
   for(const part of parts)part.forEach((ring,i)=>{m+=(i?-1:1)*areaM2({coordinates:[ring]})});
-  if(m>=1e6)return (m/1e6).toFixed(2)+' km²';
-  if(m>=1e4)return (m/1e4).toFixed(2)+' ha';
-  return Math.round(m).toLocaleString('en-US')+' m²';
+  if(m>=1e6)return (m/1e6).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' km²';
+  if(m>=1e4)return (m/1e4).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2})+' ha';
+  return Math.round(m).toLocaleString(locale())+' m²';
 }
 export function catalogURL(g){
   return 'https://api.imagery.hotosm.org/stac/search?bbox='+bounds(g).join(',')+'&limit=50';
@@ -93,14 +94,15 @@ async function zip(entries){
 }
 async function asset(url){
   const r=await fetch(url);
-  if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error('Could not load '+url+'. Check the connection and try again.');
+  if(!r.ok||r.headers.get('content-type')?.includes('text/html'))throw Error(t('Could not load {path}. Check the connection and try again.',{path:url}));
   return new Uint8Array(await r.arrayBuffer());
 }
 export async function makeTask(boundary,notes,includeSample,{imagery,file,viewImage,evidence=[]}={}){
   checkArea(boundary);
-  const paths=['LICENSE','SKILL.md','pyproject.toml','uv.lock','scripts/discover.py','scripts/registration.py','scripts/edges.py','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
+  const paths=['LICENSE','SKILL.md','SKILL.es.md','scripts/language.py','pyproject.toml','uv.lock','scripts/discover.py','scripts/registration.py','scripts/edges.py','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
   const files=await Promise.all(paths.map(async path=>[path,await asset('../'+path)]));
   const request={
+    language:getLanguage(),
     task:'Trace all visible permanent buildings in the boundary for human review.',
     mapperInstructions:notes.trim(),boundary:'boundary.geojson',
     imagerySearch:catalogURL(boundary),
@@ -117,11 +119,11 @@ export async function makeTask(boundary,notes,includeSample,{imagery,file,viewIm
   request.prefer=['historical-imagery','sentinel-2-ndvi'];
   request.inputs=[];
   for(const [i,{kind,date,blob}] of evidence.entries()){
-    if(!['history','ndvi'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Set the date for each imagery attachment.');
+    if(!['history','ndvi'].includes(kind)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error(t('Set the date for each imagery attachment.'));
     const path=kind+'-'+i+'.tif';
     request.inputs.push({kind,date,path,source:blob.name});files.push([path,blob]);
   }
-  if(files.reduce((sum,[,f])=>sum+(f.size??f.length),0)>2000000000)throw Error('Crop the attachments or use remote imagery for this area.');
+  if(files.reduce((sum,[,f])=>sum+(f.size??f.length),0)>2000000000)throw Error(t('Crop the attachments or use remote imagery for this area.'));
   const geo={type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:boundary}]};
   files.push(['boundary.geojson',encode(JSON.stringify(geo))],['request.json',encode(JSON.stringify(request,null,2))]);
   return zip(files);

@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
+from language import tr
 from shapely.geometry import shape
 from tandem import boundary
 
@@ -161,33 +162,61 @@ def wayback(area, ids):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Hacé consultas acotadas de metadatos sobre un barrio. Sin descargas de imágenes ni teselas.",
+        )
+    )
     parser.add_argument("area", type=Path)
     parser.add_argument(
         "--wayback",
         action="store_true",
-        help="Check one release per year for up to ten years.",
+        help=tr(
+            "Check one release per year for up to ten years.",
+            "Consultá una publicación por año, hasta diez años.",
+        ),
     )
     parser.add_argument(
         "--release",
         action="append",
         default=[],
-        help="Specific Wayback release ID. Repeat up to ten times.",
+        help=tr(
+            "Specific Wayback release ID. Repeat up to ten times.",
+            "ID de una publicación de Wayback. Repetí hasta diez veces.",
+        ),
     )
     parser.add_argument(
-        "--stac", metavar="SEARCH_URL", help="HTTPS STAC /search endpoint."
+        "--stac",
+        metavar="SEARCH_URL",
+        help=tr(
+            "HTTPS STAC /search endpoint.", "URL HTTPS de búsqueda STAC (/search)."
+        ),
     )
     parser.add_argument("--collection", default="sentinel-2-l2a")
     parser.add_argument(
         "--near",
         type=date.fromisoformat,
-        help="Search within 30 days of this date. Defaults to Earth Search Sentinel-2 L2A.",
+        help=tr(
+            "Search within 30 days of this date. Defaults to Earth Search Sentinel-2 L2A.",
+            "Buscá en un intervalo de 30 días a cada lado de esta fecha. Por defecto, usa Sentinel-2 L2A en Earth Search.",
+        ),
     )
     args = parser.parse_args()
     if not (args.wayback or args.release or args.stac or args.near):
-        parser.error("Choose --wayback, --release ID, --near YYYY-MM-DD or --stac URL.")
+        parser.error(
+            tr(
+                "Choose --wayback, --release ID, --near YYYY-MM-DD or --stac URL.",
+                "Elegí --wayback, --release ID, --near YYYY-MM-DD o --stac URL.",
+            )
+        )
     if len(args.release) > 10:
-        parser.error("Check at most ten releases per call.")
+        parser.error(
+            tr(
+                "Check at most ten releases per call.",
+                "Consultá hasta diez publicaciones por vez.",
+            )
+        )
     area = boundary(args.area)
     result = {"bbox": area.bounds}
     if args.wayback or args.release:

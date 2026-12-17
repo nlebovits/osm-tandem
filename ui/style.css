@@ -539,7 +539,7 @@ header a { pointer-events: auto }
 #prepare .fine,#prompt { font-size: .82rem; line-height: 1.52; color: var(--dim); margin: 8px 0 14px }
 #prompt { padding: 10px 12px; background: #0003; border-radius: 9px; user-select: all; color: #e4ede8; margin: 12px 0 8px }
 #setupCommand { margin: 14px 0; font-size: .88rem; padding: 11px 13px; border-radius: 9px; background: #0003; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
-#newTask { margin-top: 10px; padding-block: 9px }
+#newTask { padding-block: 9px }
 @media (max-width: 1030px) {
   #steps { padding: 12px 14px; font-size: .82rem }
   #steps li:not(:last-child)::after { width: 12px; margin: 0 9px 0 3px }
@@ -662,3 +662,49 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 #prepare .fine { margin-bottom: 8px }
 #body input[type=password] { font-family: inherit }
 #project:not(:has(#prepare[hidden])) { scrollbar-width: thin }
+
+#language {
+  pointer-events: auto;
+  appearance: none;
+  padding: 8px 19px 8px 10px;
+  background-position: right 6px center;
+  background-size: 10px;
+  font-size: .79rem;
+}
+:lang(es) #save span:empty { display: none; }
+@media (max-width: 430px) {
+  #language { padding-inline: 6px; background-image: none }
+  :lang(es) #examples { width: 28px; font-size: 0; gap: 0; }
+}
+
+/* Let the comparison bar claim its space when longer labels need it. */
+header .actions, #mode { flex-shrink: 0 }
+#eyebrow { overflow: hidden; text-overflow: ellipsis }
+.brand h1 { white-space: nowrap }
+@media (min-width: 951px) and (max-width: 1560px) {
+  header { gap: 12px }
+  #mode { position: static; transform: none }
+}
+@media (min-width: 951px) and (max-width: 1340px) {
+  #mode button { padding-inline: 9px }
+  .actions .badge:not(#language) { padding-inline: 10px }
+  #fullscreen { display: none }
+}
+@media (min-width: 951px) and (max-width: 1160px) {
+  #mode button, .actions .badge { font-size: .8rem; padding-inline: 7px }
+  #examples { padding-inline: 7px }
+  #newTask::before { display: none }
+  .brand h1 { font-size: 1.4rem }
+  .brand .row { gap: 6px }
+}
+@media (min-width: 951px) and (max-width: 1050px), (min-width: 621px) and (max-width: 735px), (max-width: 500px) {
+  #examples { width: 28px; font-size: 0; gap: 0; padding-inline: 5px }
+}
+@media (max-width: 500px) {
+  .planning #repo { display: none }
+}
+@media (max-width: 410px) {
+  #mode button { font-size: .75rem; padding-inline: 6px }
+  .actions .badge:not(#newTask), #language { padding-inline: 5px; font-size: .75rem }
+  .brand h1 { font-size: 1.03rem }
+}

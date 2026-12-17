@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Image readers load on demand. A local file never leaves this browser.
 import {xy} from './map.js';
 import {bounds} from './task.js';
@@ -8,7 +9,7 @@ function library(path,hash){
     const s=document.createElement('script');
     s.src='https://cdn.jsdelivr.net/npm/'+path;
     s.integrity='sha384-'+hash;s.crossOrigin='anonymous';s.onload=resolve;
-    s.onerror=()=>{scriptCache.delete(path);reject(Error('Could not load the GeoTIFF reader. Check your connection.'))};
+    s.onerror=()=>{scriptCache.delete(path);reject(Error(t('Could not load the GeoTIFF reader. Check your connection.')))};
     document.head.append(s);
   }));
   return scriptCache.get(path);
@@ -22,12 +23,12 @@ async function readers(){
 export function web(href,base){
   const u=new URL(href,base);
   if(u.protocol!=='https:'||u.username||u.password||[...u.searchParams.keys()].some(k=>/signature|token|key|^sig$|credential/i.test(k)))
-    throw Error('Use a public HTTPS link without credentials.');
+    throw Error(t('Use a public HTTPS link without credentials.'));
   return u.href;
 }
 async function metadata(url){
   const r=await fetch(url,{credentials:'omit'});
-  if(!r.ok)throw Error('Could not read the catalog or item. Check the URL and CORS.');
+  if(!r.ok)throw Error(t('Could not read the catalog or item. Check the URL and CORS.'));
   return r.json();
 }
 const intersect=([w,s,e,n],[a,b,c,d])=>w<c&&e>a&&s<d&&n>b;
@@ -43,7 +44,7 @@ function status(msg=''){
 async function projection(code){
   const p=window.proj4;
   if(code===2272)p.defs('EPSG:2272','+proj=lcc +lat_0=39.3333333333333 +lon_0=-77.75 +lat_1=40.9666666666667 +lat_2=39.9333333333333 +x_0=600000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs');
-  if(!Number.isInteger(code)||code===32767)throw Error('Use a GeoTIFF with a registered EPSG code.');
+  if(!Number.isInteger(code)||code===32767)throw Error(t('Use a GeoTIFF with a registered EPSG code.'));
   const id='EPSG:'+code;
   if(!p.defs(id)){
     if([326,327].includes(Math.floor(code/100))){
@@ -51,7 +52,7 @@ async function projection(code){
     }else{
       const r=await fetch('https://epsg.io/'+code+'.proj4');
       const def=await r.text();
-      if(!r.ok||!def.startsWith('+proj='))throw Error('Unknown projection '+id+'. Reproject to EPSG:3857.');
+      if(!r.ok||!def.startsWith('+proj='))throw Error(t('Unknown projection {id}. Reproject to EPSG:3857.',{id}));
       p.defs(id,def.trim());
     }
   }
@@ -67,7 +68,7 @@ async function openTiff(input){
   const [a,b,c,d,e,f]=matrix?[matrix[0],matrix[1],matrix[3],matrix[4],matrix[5],matrix[7]]:[rx,0,x,0,ry,y];
   const det=a*e-b*d;
   if(!det||first.getSamplesPerPixel()<3||!fd.BitsPerSample.slice(0,3).every(n=>n===8))
-    throw Error('Use a georeferenced 8-bit RGB image.');
+    throw Error(t('Use a georeferenced 8-bit RGB image.'));
   const lonlat=(i,j)=>proj.inverse([a*i+b*j+c,d*i+e*j+f]);
   const pixel=pt=>{
     const [u,v]=proj.forward(pt);
@@ -91,7 +92,7 @@ async function openTiff(input){
     const X=i=>bound(i,0,im.getWidth()),Y=i=>bound(i,0,im.getHeight());
     const i=X(Math.floor(l*sx)),j=Y(Math.floor(t*sy)),k=X(Math.ceil(r*sx)),m=Y(Math.ceil(bottom*sy));
     if(k<=i||m<=j)return null;
-    if((k-i)*(m-j)>12000000)throw Error('Zoom in for more detail. This view needs a smaller overview.');
+    if((k-i)*(m-j)>12000000)throw Error(t('Zoom in for more detail. This view needs a smaller overview.'));
     const ratio=Math.min(1,2700/Math.max(k-i,m-j));
     const width=Math.ceil((k-i)*ratio),height=Math.ceil((m-j)*ratio);
     const rgb=await im.readRGB({window:[i,j,k,m],width,height,interleave:true});
@@ -109,19 +110,19 @@ async function openTiff(input){
 function asset(item,url){
   const candidates=Object.values(item.assets||{}).filter(a=>/\.tiff?(\?|$)/i.test(a.href)||a.type?.includes('image/tiff'));
   const tif=candidates.find(a=>a.roles?.includes('data'))||candidates[0];
-  if(!tif)throw Error('This item has no GeoTIFF asset.');
+  if(!tif)throw Error(t('This item has no GeoTIFF asset.'));
   return {id:item.id,item:url,href:web(tif.href,url),date:item.properties?.datetime||item.properties?.start_datetime||null,bbox:item.bbox||item.extent?.spatial?.bbox[0]};
 }
 async function indexedItems(url,links,index){
   const {parquetReadObjects}=await import('https://cdn.jsdelivr.net/npm/hyparquet@1.18.0/+esm');
   const response=await fetch(web(index.href,url),{credentials:'omit'});
-  if(!response.ok||Number(response.headers.get('content-length'))>32000000)throw Error('Use a smaller, readable collection index.');
+  if(!response.ok||Number(response.headers.get('content-length'))>32000000)throw Error(t('Use a smaller, readable collection index.'));
   const rows=await parquetReadObjects({file:await response.arrayBuffer(),columns:['id','bbox']});
   const byID=new Map(links.map(l=>[decodeURIComponent(new URL(l.href,url).pathname.split('/').pop()).replace(/\.geo?json$|\.json$/i,''),l.href]));
   return rows.map(({id,bbox})=>{
     const name=byID.get(String(id));
     const box=Array.isArray(bbox)?bbox:[bbox.xmin,bbox.ymin,bbox.xmax,bbox.ymax];
-    if(!name||!box.every(Number.isFinite))throw Error('Expected item filenames matching their IDs and geographic bboxes.');
+    if(!name||!box.every(Number.isFinite))throw Error(t('Expected item filenames matching their IDs and geographic bboxes.'));
     return {id,bbox:box,item:web(name,url)};
   });
 }
@@ -132,7 +133,7 @@ async function records(doc,url){
   if(doc.features)return doc.features.map(t=>asset(t,url));
   if(!links.length&&doc.assets)return [asset({...doc,bbox:doc.extent?.spatial?.bbox[0]},url)];
   if(index&&links.length)return indexedItems(url,links,index);
-  if(links.length>24)throw Error('For large catalogs, choose a collection with an items.parquet index or paste an item link.');
+  if(links.length>24)throw Error(t('For large catalogs, choose a collection with an items.parquet index or paste an item link.'));
   const items=[];
   for(const l of links){
     const href=web(l.href,url);
@@ -155,7 +156,7 @@ export async function connect(input,root){
   const children=(doc.links||[]).filter(l=>l.rel==='child');
   if(children.length)return {children:children.map(l=>({url:web(l.href,url),name:l.title||web(l.href,url).split('/').slice(-2,-1)[0]||l.href})),root:root||url,title:doc.title||doc.id};
   const items=await records(doc,url);
-  if(!items.length||items.some(x=>x.bbox?.length!==4))throw Error('Choose a collection with georeferenced RGB items.');
+  if(!items.length||items.some(x=>x.bbox?.length!==4))throw Error(t('Choose a collection with georeferenced RGB items.'));
   const title=(root===philadelphia?'Philadelphia · ':'')+(doc.title||doc.properties?.title||doc.id);
   return new Raster({kind:'stac',catalog:root||url,collection:url,title,license:doc.license||doc.properties?.license||'unspecified',credit:doc.properties?.['oam:producer_name']},items);
 }
@@ -180,7 +181,7 @@ class Raster{
   }
   async task(area){
     const hits=this.overlaps(bounds(area));
-    if(!hits.length)throw Error('The boundary is outside this imagery. Change imagery or redraw.');
+    if(!hits.length)throw Error(t('The boundary is outside this imagery. Change imagery or redraw.'));
     // Resolve a small selection to concrete COG URLs. Larger requests retain
     // the item links for the agent to resolve as it works through each block.
     if(hits.length<=12){
@@ -203,9 +204,9 @@ class Raster{
   }
   async refresh(map,view,serial){
     const hits=this.overlaps(view);
-    if(!hits.length)return status('Outside the image extent. Choose Fit map.');
-    if(hits.length>12)return status('Zoom in to load individual images.');
-    status('Reading imagery…');
+    if(!hits.length)return status(t('Outside the image extent. Choose Fit map.'));
+    if(hits.length>12)return status(t('Zoom in to load individual images.'));
+    status(t('Reading imagery…'));
     const pending=hits.slice(),frames=[];
     const errors=[];
     const worker=async()=>{
@@ -229,6 +230,6 @@ class Raster{
     this.canvases=frames;
     for(const item of this.items)if(!this.file&&!hits.includes(item))delete item.reader;
     map.requestDraw();
-    status(errors.length?'Imagery unavailable · '+errors[0].slice(0,100):'');
+    status(errors.length?t('Imagery unavailable · {detail}',{detail:errors[0].slice(0,100)}):'');
   }
 }

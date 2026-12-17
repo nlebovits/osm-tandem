@@ -6,6 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+from language import tr
 from PIL import Image, ImageDraw, ImageFont
 from shapely import Polygon, STRtree, total_bounds
 from shapely.affinity import translate
@@ -15,24 +16,46 @@ def load(path):
     layers = []
     records = json.loads(path.read_text(encoding="utf8"))
     if len(records) < 2:
-        raise ValueError("Provide at least two acquisitions")
+        raise ValueError(
+            tr("Provide at least two acquisitions", "Indicá al menos dos capturas")
+        )
     for row in sorted(records, key=lambda r: r["date"]):
         day = date.fromisoformat(row["date"]).isoformat()
         if layers and day <= layers[-1][0]:
-            raise ValueError("Use unique acquisition dates in YYYY-MM-DD format")
+            raise ValueError(
+                tr(
+                    "Use unique acquisition dates in YYYY-MM-DD format",
+                    "Usá fechas de captura únicas en formato YYYY-MM-DD",
+                )
+            )
         img = Image.open(path.parent / row["image"]).convert("RGB")
         if layers and img.size != layers[0][1].size:
-            raise ValueError("Put every image on the same grid before review")
+            raise ValueError(
+                tr(
+                    "Put every image on the same grid before review",
+                    "Alineá todas las imágenes en la misma grilla antes de la revisión",
+                )
+            )
         dx, dy = row["offset"]
         shapes = {}
         for item in row["roofs"]:
             key = str(item["id"])
             poly = Polygon(item["xy"], item.get("holes", []))
             if key in shapes or not key or not poly.is_valid or not poly.area > 0:
-                raise ValueError(f"Invalid polygon or repeated ID {day} {key}")
+                raise ValueError(
+                    tr(
+                        f"Invalid polygon or repeated ID {day} {key}",
+                        f"Polígono inválido o ID repetido {day} {key}",
+                    )
+                )
             x, y = poly.centroid.coords[0]
             if not (0 <= x < img.width and 0 <= y < img.height):
-                raise ValueError(f"Check pixel coordinates for {day} {key}")
+                raise ValueError(
+                    tr(
+                        f"Check pixel coordinates for {day} {key}",
+                        f"Revisá las coordenadas de píxel de {day} {key}",
+                    )
+                )
             shapes[key] = translate(poly, dx, dy)
         layers.append((day, img, dx, dy, shapes))
     return layers
@@ -145,17 +168,30 @@ def render(layers, rows, out):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Prepará láminas de imágenes alineadas y un registro en blanco por fecha. Requiere Pillow y Shapely 2.",
+        )
+    )
     parser.add_argument("manifest", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--threshold", type=float, default=0.30)
     args = parser.parse_args()
     if not 0 < args.threshold <= 1:
-        parser.error("Use an overlap fraction in (0, 1]")
+        parser.error(
+            tr(
+                "Use an overlap fraction in (0, 1]",
+                "Usá una proporción de superposición en el intervalo (0, 1]",
+            )
+        )
     layers = load(args.manifest)
     rows = groups(layers, args.threshold)
     args.output.mkdir(parents=True, exist_ok=False)
     render(layers, rows, args.output)
     print(
-        f"{len(rows)} groups, {len(layers)} dates, {sum(len(d[4]) for d in layers)} outlines"
+        tr(
+            f"{len(rows)} groups, {len(layers)} dates, {sum(len(d[4]) for d in layers)} outlines",
+            f"{len(rows)} grupos, {len(layers)} fechas, {sum(len(d[4]) for d in layers)} contornos",
+        )
     )

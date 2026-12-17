@@ -5,13 +5,19 @@ import json
 from pathlib import Path
 
 import pyarrow.parquet as pq
+from language import tr
 from pyproj import CRS
 from shapely import from_wkb
 from tandem import boundary
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Buscá imágenes que intersecten el área en un catálogo STAC local en GeoParquet con WGS84.",
+        )
+    )
     parser.add_argument("area", type=Path)
     parser.add_argument("catalog", type=Path)
     args = parser.parse_args()
@@ -21,12 +27,22 @@ def main():
     name = meta.get("primary_column", "geometry")
     geo = meta.get("columns", {}).get(name, {})
     if not geo or geo.get("encoding") != "WKB":
-        parser.error("Provide GeoParquet with WKB geometry.")
+        parser.error(
+            tr(
+                "Provide GeoParquet with WKB geometry.",
+                "Indicá un GeoParquet con geometría WKB.",
+            )
+        )
     crs = geo.get("crs", "OGC:CRS84")
     if not crs or not CRS.from_user_input(crs).equals(
         CRS.from_epsg(4326), ignore_axis_order=True
     ):
-        parser.error("Expected WGS84 longitude, latitude.")
+        parser.error(
+            tr(
+                "Expected WGS84 longitude, latitude.",
+                "Se esperaban longitud y latitud en WGS84.",
+            )
+        )
     cols = [
         name,
         "id",

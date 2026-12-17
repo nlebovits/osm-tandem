@@ -19,12 +19,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from language import tr
 from tandem import boundary, read
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = secrets.token_urlsafe(24)
 AGENTS = ("codex", "claude", "gemini")
-PROJECT_FILES = ("LICENSE", "SKILL.md", "pyproject.toml", "uv.lock")
+PROJECT_FILES = ("LICENSE", "SKILL.md", "SKILL.es.md", "pyproject.toml", "uv.lock")
 JOB_SCRIPTS = (
     "tandem",
     "review",
@@ -33,6 +34,7 @@ JOB_SCRIPTS = (
     "registration",
     "edges",
     "discover",
+    "language",
 )
 JOB_FILES = (*PROJECT_FILES, *(f"scripts/{name}.py" for name in JOB_SCRIPTS))
 BUSY = threading.Lock()
@@ -48,6 +50,8 @@ PROMPT = (
     "Return reviewed.tandem.json in the workspace root with all decisions pending. "
     "Record only evidence actually used in evidence.history (list of capture dates) "
     "and evidence.ndviDate (date or null). Describe any coverage gaps in description. "
+    "Write the session description, review notes and handoff in request.language "
+    "(en or es). Preserve field names, IDs, dates and OSM tags. "
     "If there is no usable imagery write a short explanation in gaps.txt."
 )
 
@@ -123,6 +127,9 @@ def execute(work, conn, agent, model, effort):
     # Let agent commands use the server's Python even when the agent started
     # .venv/bin/python directly without activating the environment.
     env = os.environ.copy()
+    language = json.loads(read(work / "request.json")).get("language")
+    if language in ("en", "es"):
+        env["TANDEM_LANGUAGE"] = language
     env["PATH"] = (
         str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", os.defpath)
     )
@@ -281,18 +288,44 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--port", type=int, default=8000, help="Local port, or 0 for a free port"
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Iniciá Tandem y enviá la tarea de mapeo a un agente con sesión iniciada.",
+        )
     )
-    parser.add_argument("--prefer", choices=AGENTS, help="Preselect this installed CLI")
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8000,
+        help=tr(
+            "Local port, or 0 for a free port",
+            "Puerto local, o 0 para elegir un puerto libre",
+        ),
+    )
+    parser.add_argument(
+        "--prefer",
+        choices=AGENTS,
+        help=tr("Preselect this installed CLI", "Preseleccioná esta CLI instalada"),
+    )
     args = parser.parse_args()
     if args.prefer and not shutil.which(args.prefer):
-        parser.error(f"Cannot find {args.prefer} on PATH.")
+        parser.error(
+            tr(
+                f"Cannot find {args.prefer} on PATH.",
+                f"No se encontró {args.prefer} en PATH.",
+            )
+        )
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         server.host = f"127.0.0.1:{server.server_port}"
         server.prefer = args.prefer
-        print(f"Open http://{server.host}/ui/ · Ctrl+C to stop", flush=True)
+        print(
+            tr(
+                f"Open http://{server.host}/ui/ · Ctrl+C to stop",
+                f"Abrí http://{server.host}/ui/ · Ctrl+C para detener el servidor",
+            ),
+            flush=True,
+        )
         try:
             server.serve_forever()
         except KeyboardInterrupt:

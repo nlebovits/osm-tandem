@@ -6,6 +6,7 @@ import json
 import math
 from pathlib import Path
 
+from language import tr
 from shapely import LineString, Polygon, STRtree, box, union_all
 from shapely.geometry import shape
 
@@ -19,7 +20,12 @@ def from_geojson(sources, cell):
     for key, source in zip(["a", "b"], sources, strict=False):
         raw[key] = []
         if source.get("type") != "FeatureCollection":
-            raise ValueError("Provide a roof GeoJSON FeatureCollection")
+            raise ValueError(
+                tr(
+                    "Provide a roof GeoJSON FeatureCollection",
+                    "Indicá una FeatureCollection de techos en GeoJSON",
+                )
+            )
         for i, feature in enumerate(source["features"]):
             props = feature.get("properties") or {}
             name = feature.get(
@@ -31,7 +37,9 @@ def from_geojson(sources, cell):
                 or p.is_empty
                 or not p.is_valid
             ):
-                raise ValueError(f"Check polygon {name}")
+                raise ValueError(
+                    tr(f"Check polygon {name}", f"Revisá el polígono {name}")
+                )
             parts = list(p.geoms) if p.geom_type == "MultiPolygon" else [p]
             for j, part in enumerate(parts):
                 raw[key].append(
@@ -39,10 +47,20 @@ def from_geojson(sources, cell):
                 )
     all_polys = [p for records in raw.values() for _, p in records]
     if not all_polys or not math.isfinite(cell) or cell <= 0:
-        raise ValueError("Need at least one roof and a positive cell size")
+        raise ValueError(
+            tr(
+                "Need at least one roof and a positive cell size",
+                "Hace falta al menos un techo y un tamaño de celda positivo",
+            )
+        )
     west, south, east, north = total_bounds(all_polys)
     if not (-180 <= west <= east <= 180 and -90 <= south <= north <= 90):
-        raise ValueError("Expected longitude, latitude in WGS84")
+        raise ValueError(
+            tr(
+                "Expected longitude, latitude in WGS84",
+                "Se esperaban longitud y latitud en WGS84",
+            )
+        )
     local = CRS.from_proj4(
         f"+proj=aeqd +lat_0={(south + north) / 2} +lon_0={(west + east) / 2} +datum=WGS84 +units=m"
     )
@@ -76,7 +94,12 @@ def layer(records):
         key = str(row["id"]).strip()
         poly = Polygon(row["xy"], row.get("holes", []))
         if not key or key in seen or not poly.is_valid or not poly.area > 0:
-            raise ValueError(f"Invalid polygon or repeated ID {key!r}")
+            raise ValueError(
+                tr(
+                    f"Invalid polygon or repeated ID {key!r}",
+                    f"Polígono inválido o ID repetido {key!r}",
+                )
+            )
         seen.add(key)
         ids.append(key)
         shapes.append(poly)
@@ -118,12 +141,27 @@ def rank(data):
     x, y, xmax, ymax = map(float, data["bounds"])
     step = float(data["cell"])
     if not all(map(math.isfinite, (x, y, xmax, ymax, step))) or step <= 0:
-        raise ValueError("Check bounds and positive cell size")
+        raise ValueError(
+            tr(
+                "Check bounds and positive cell size",
+                "Revisá los límites y usá un tamaño de celda positivo",
+            )
+        )
     dims = ((xmax - x) / step, (ymax - y) / step)
     if any(round(n) < 1 or abs(n - round(n)) > 1e-7 for n in dims):
-        raise ValueError("Use bounds containing whole cells in each direction")
+        raise ValueError(
+            tr(
+                "Use bounds containing whole cells in each direction",
+                "Usá límites que contengan celdas completas en ambos ejes",
+            )
+        )
     if dims[0] * dims[1] > 500000:
-        raise ValueError("Check grid units or split this large extent into blocks")
+        raise ValueError(
+            tr(
+                "Check grid units or split this large extent into blocks",
+                "Revisá las unidades de la grilla o dividí el área en bloques",
+            )
+        )
     paired = "b" in data
     a = layer(data["a"])
     if paired:
@@ -185,14 +223,27 @@ def rank(data):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=tr(
+            __doc__,
+            "Planificá revisiones manuales a partir de uno o dos juegos de contornos de techos. Sin imágenes ni acceso a la red.",
+        )
+    )
     parser.add_argument("source", type=Path)
     parser.add_argument("csv", type=Path)
     parser.add_argument(
-        "--second", type=Path, help="Independent GeoJSON with matching coverage"
+        "--second",
+        type=Path,
+        help=tr(
+            "Independent GeoJSON with matching coverage",
+            "GeoJSON independiente con la misma cobertura",
+        ),
     )
     parser.add_argument(
-        "--cell-m", type=float, default=5, help="GeoJSON grid size in metres"
+        "--cell-m",
+        type=float,
+        default=5,
+        help=tr("GeoJSON grid size in metres", "Tamaño de celda del GeoJSON en metros"),
     )
     args = parser.parse_args()
     data = json.loads(args.source.read_text(encoding="utf-8"))
@@ -204,7 +255,10 @@ def main():
         data, back = from_geojson(sources, args.cell_m)
     elif args.second:
         parser.error(
-            "Use --second only with GeoJSON. For local grids put a and b in one file."
+            tr(
+                "Use --second only with GeoJSON. For local grids put a and b in one file.",
+                "Usá --second solo con GeoJSON. Para grillas locales, poné a y b en un solo archivo.",
+            )
         )
     rows = rank(data)
     if geo:

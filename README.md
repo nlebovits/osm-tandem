@@ -58,13 +58,16 @@ uv sync --locked --all-extras
 uv run --locked python scripts/serve.py
 ```
 
-[CI](.github/workflows/ci.yml) checks pull requests and pushes to `main`. It runs Ruff’s lint and security rules, checks formatting and JavaScript syntax, runs offline tests and audits the lockfile for known vulnerabilities.
+The browser task test also uses Node.js 22 or later. Set `TANDEM_LANGUAGE=es` for Spanish terminal messages. You can switch languages separately in the browser.
+
+[CI](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Ruff checks formatting, lint and common security issues. CI also checks JavaScript syntax, runs offline tests, audits dependencies with `uv audit` and scans workflows with zizmor.
 
 ```sh
 uv run --locked ruff format .
 uv run --locked ruff check .
 uv run --locked --all-extras python -m unittest discover -s tests -v
 uv audit --locked
+uvx zizmor==1.33.1 --offline .github/workflows
 ```
 
 ## Sources and contributions

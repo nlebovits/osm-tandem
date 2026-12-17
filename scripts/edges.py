@@ -8,6 +8,7 @@ from collections import defaultdict
 
 import cv2 as cv
 import numpy as np
+from language import tr
 from registration import Reference, norm
 from scipy.spatial import cKDTree
 from shapely import Polygon, STRtree, transform
@@ -248,7 +249,12 @@ def suggestions(job, meta, features, geoms, region, back):
             continue
         mask = cv.imread(str(job / key / "edge-mask.png"), cv.IMREAD_GRAYSCALE)
         if mask is None:
-            raise ValueError(f"Missing edge mask for {key}")
+            raise ValueError(
+                tr(
+                    f"Missing edge mask for {key}",
+                    f"Falta la máscara de bordes de {key}",
+                )
+            )
         points = cKDTree(np.argwhere(mask > 0)[:, ::-1] * 2 + 1)
         origin = np.array([tile["left"], tile["top"]])
         for i in by_tile[key]:
