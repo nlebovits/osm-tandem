@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111d1e">
   <title>OSM Tandem · Map building footprints</title>
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="loading">
-<div id="splash" role="status">OSM Tandem</div>
+<div id="splash" role="status"><img src="tandem.svg#on-map" width="178" height="42" alt="OSM Tandem"></div>
 <main id="stage" aria-label="Map">
   <canvas id="map" aria-label="Review map. Drag to pan, scroll to zoom, select a footprint to edit."></canvas>
   <div class="shade"></div>
@@ -19,7 +20,7 @@
 </main>
 <header>
   <div class="brand">
-    <div class="row"><h1>OSM Tandem</h1>
+    <div class="row"><h1><img src="tandem.svg#on-map" width="1038" height="246" alt="OSM Tandem"></h1>
       <button id="examples" class="badge" aria-label="Examples">Examples<svg viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></button>
     </div>
     <div class="kicker" id="eyebrow"></div>

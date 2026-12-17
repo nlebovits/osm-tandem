@@ -1,4 +1,4 @@
-# OSM Tandem
+<h1><img src="ui/tandem.svg" alt="OSM Tandem" width="292"></h1>
 
 [Read in English](README.md) · [![CI](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml)
 

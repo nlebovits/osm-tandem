@@ -159,7 +159,13 @@ header,footer {
 header { top: 24px }
 header button,header nav,footer a { pointer-events: auto }
 .brand { min-width: 0; text-shadow: 0 2px 6px #0006 }
-h1 { font-size: clamp(26px,2.4vw,39px); line-height: 1.06; letter-spacing: -.049em; font-weight: 640 }
+h1 { flex: none; line-height: 0 }
+.brand h1 img {
+  display: block;
+  width: clamp(145px, 12.4vw, 190px);
+  height: auto;
+  filter: drop-shadow(0 1px 3px #0816168c);
+}
 h2 { font-size: 1.36rem; line-height: 1.17; letter-spacing: -.032em; font-weight: 610; overflow-wrap: anywhere }
 h3 { font-size: 1rem; letter-spacing: -.02em; font-weight: 585 }
 .kicker {
@@ -378,7 +384,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
 @media (max-width: 1060px) {
   :root { --deck: calc(100vw - 401px); --rail: calc(50% + 106px) }
   #mode button { padding: 9px }
-  .brand h1 { font-size: 1.53rem }
+  .brand h1 img { width: 133px }
 
   #legend { gap: 10px }
   #save span { display: none }
@@ -401,7 +407,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   header { align-items: flex-start }
   #seam::before { top: 114px; bottom: 45px }
   :root { --edge: 12px; --start: 126px; --deck: calc(100vw - 24px) }
-  .brand h1 { font-size: 1.37rem }
+  .brand h1 img { width: 119px }
   .brand .row { gap: 7px }
   .actions { gap: 3px }
   .badge,#examples { font-size: .81rem; padding: 8px; gap: 2px }
@@ -421,7 +427,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #layerPanel { max-width: calc(100vw - 80px) }
 }
 @media (max-width: 430px) {
-  .brand h1 { font-size: 1.15rem }
+  .brand h1 img { width: 108px }
   #examples { padding-inline: 6px }
   .actions .badge { padding-inline: 7px }
   #mode button { padding-inline: 8px }
@@ -438,7 +444,7 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
   #summary { max-height: calc(100dvh - 117px) }
   #mode { position: static; transform: none }
   #summary.editing #decide { position: sticky; bottom: 0; background: #142223; padding-block: 4px }
-  .brand h1 { font-size: 1.26rem }
+  .brand h1 img { width: 114px }
   #eyebrow,#scale,#fullscreen,#save span { display: none }
   #dock { top: 51%; gap: 4px }
   .group button { width: 31px; height: 29px }
@@ -680,7 +686,6 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 /* Let the comparison bar claim its space when longer labels need it. */
 header .actions, #mode { flex-shrink: 0 }
 #eyebrow { overflow: hidden; text-overflow: ellipsis }
-.brand h1 { white-space: nowrap }
 @media (min-width: 951px) and (max-width: 1560px) {
   header { gap: 12px }
   #mode { position: static; transform: none }
@@ -694,7 +699,7 @@ header .actions, #mode { flex-shrink: 0 }
   #mode button, .actions .badge { font-size: .8rem; padding-inline: 7px }
   #examples { padding-inline: 7px }
   #newTask::before { display: none }
-  .brand h1 { font-size: 1.4rem }
+  .brand h1 img { width: 132px }
   .brand .row { gap: 6px }
 }
 @media (min-width: 951px) and (max-width: 1050px), (min-width: 621px) and (max-width: 735px), (max-width: 500px) {
@@ -706,5 +711,11 @@ header .actions, #mode { flex-shrink: 0 }
 @media (max-width: 410px) {
   #mode button { font-size: .75rem; padding-inline: 6px }
   .actions .badge:not(#newTask), #language { padding-inline: 5px; font-size: .75rem }
-  .brand h1 { font-size: 1.03rem }
+  .brand h1 img { width: 96px }
+}
+
+@media (max-width: 355px) {
+  .brand h1 img { width: 82px }
+  .brand .row { gap: 4px }
+  .actions { gap: 1px }
 }
