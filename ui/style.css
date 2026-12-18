@@ -418,7 +418,6 @@ body:not(.planning):has(#tour:popover-open[data-step="3"] #guidePane:not([hidden
   #seam::before { top: 114px; bottom: 45px }
   :root { --edge: 12px; --start: 126px; --deck: calc(100vw - 24px) }
   .brand h1 img { width: 119px }
-  .brand .row { gap: 7px }
   .actions { gap: 3px }
   .badge { font-size: .81rem; padding: 8px; gap: 2px }
   #eyebrow { margin-top: 6px; font-size: .75rem; letter-spacing: .08em }
@@ -723,7 +722,6 @@ header .actions, #mode { flex-shrink: 0 }
   #mode button, .actions .badge { font-size: .8rem; padding-inline: 7px }
   #newTask::before { display: none }
   .brand h1 img { width: 132px }
-  .brand .row { gap: 6px }
 }
 @media (max-width: 410px) {
   #mode button { font-size: .75rem; padding-inline: 6px }
@@ -734,7 +732,6 @@ header .actions, #mode { flex-shrink: 0 }
 @media (max-width: 355px) {
   .brand h1 img { width: 82px }
   body:not(.planning) .brand h1 img { content: url("mark.svg"); width: 33px; height: 33px }
-  .brand .row { gap: 4px }
   .actions { gap: 1px }
 }
 
@@ -795,9 +792,6 @@ header :is(#tutorial,#repo,#languagePicker):active { transform: scale(.965) }
 }
 @media (max-width: 1160px) {
   body:not(.planning) header .actions #repo { display: none }
-}
-@media (max-width: 335px) {
-  .planning header .actions #repo { display: none }
 }
 
 /* The same log moves into a wide dialog for reading long command results. */
