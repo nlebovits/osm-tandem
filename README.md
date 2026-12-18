@@ -2,65 +2,61 @@
 
 [Español](README.es.md) · [![CI](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml)
 
-Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft in your browser, correct the outlines and tags, then decide what to keep for OpenStreetMap.
+An AI agent traces buildings for OpenStreetMap. You review the outlines in your browser and decide what to keep.
 
 ## Quick start
 
-Paste this into Claude Code, Codex or Gemini CLI while signed in on your computer.
+Paste this into Claude Code, Codex or Gemini CLI on your computer.
 
 ```text
 Install the skill from https://github.com/nlebovits/osm-tandem and open Tandem.
 ```
 
-Your agent installs the dependencies, starts a local server and gives you a link. Open it, draw or import a boundary and click **Start mapping**. Your agent coordinates tracing and review. The draft opens in the same tab for you to edit and export the outlines you approve.
+Your agent installs Tandem and starts a local server. Open the link it gives you, draw or import a boundary, then click **Start mapping**. Next time, just ask your agent to `Open Tandem`.
 
-Next time, just ask your agent to `Open Tandem`.
+### Choose imagery
 
-## Choose imagery
+Start with Esri World Imagery or use **Imagery** to add a GeoTIFF, a cloud-optimized GeoTIFF URL or a STAC catalog. **Find open imagery** looks for drone photos on OpenAerialMap.
 
-The **Imagery** menu in the project panel starts with Esri World Imagery. Use it to open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area. With Esri selected, Tandem checks that the visible crop covers the boundary before it starts the agent. A missing capture date, historical image or NDVI layer won’t block tracing.
+### Review and export
 
-<!-- Add a screenshot of the imagery picker once the interface settles. -->
+The draft opens in the same tab. Select a roof, adjust its corners and tags, then approve or reject it. Leave uncertain outlines pending.
 
-## Compare and edit
-
-In **Tutorial → Examples → Rosario**, drag the **Swipe** divider to compare the draft with OpenStreetMap. Select **First pass** to see what historical review changed.
-
-If you see **Suggested edges** in the review filter, select a roof to compare the proposed change. You can apply it or restore the original before approving.
-
-Every footprint starts pending. Select a roof, adjust its corners and tags as needed, then approve or reject it.
-
-**Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved outlines and their tags. Tandem never uploads to OSM.
+**Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved footprints. Tandem never uploads to OSM.
 
 ## What’s in the skill
 
-[One skill](SKILL.md) handles setup and every mapping job. The lead agent assigns work to other agents when delegation is available and authorized. Otherwise it runs the same steps in sequence.
+[The skill](SKILL.md) guides one agent or a team through the same steps.
 
-1. **Find and align imagery.** Check [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Match stable landmarks across dates and check the remaining offsets.
-2. **Trace roofs.** Divide the area into tiles. Follow the eaves, check shadow direction and look for missed buildings in courtyards. Keep existing footprints out of the first pass.
-3. **Review ambiguous roofs.** Compare all available dates. An older image may show a gap between buildings that now touch. Tandem highlights edges visible in at least three captures and suggests small corrections for you to review. Sentinel-2 vegetation data (NDVI) can help identify gardens, but one pixel can cover both a garden and a roof.
-4. **Assemble the draft.** Check tile edges for gaps, duplicates and overlaps. Flag uncertain outlines and missing imagery for human review.
+1. Find recent and historical imagery through [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Align the images using landmarks that haven’t moved.
+2. Trace roofs without seeing existing footprints. Use shadows, earlier images and Sentinel-2 vegetation data (NDVI) where available to check ambiguous edges.
+3. Check for gaps, duplicates and overlaps across tiles. Flag uncertain outlines for you to review.
 
 ## How we developed it
 
-We refined the instructions through visual comparisons in Argentina. Open **Tutorial → Examples** to explore 26 maps from Rosario, Papa Francisco and Pergamino.
+We tested Tandem mainly in and around informal settlements in Argentina. We refined the instructions after each comparison.
 
-- In **[Papa Francisco](examples/papa-francisco/)**, we compared our estimate of 438 roofs in 2023 with the 529 buildings ReNaBaP counted in the field. A building can have several roofs. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) also raised the 2026 estimate to 497 roofs from 444 original outlines.
-- In **[Rosario](examples/rosario/)**, we hid OSM during tracing. The [comparison across 12 areas](https://rosario-footprints.lebovitsnissim.chatgpt.site) covered 500 agent outlines and 389 OSM features. Looking at the imagery, I often preferred the agent’s outline.
-- In **[Pergamino](examples/pergamino/)**, comparing satellite and drone imagery across nine blocks revealed systematic shifts. We added alignment checks and repeated the exercise on [12 more blocks across Argentina](examples/argentina/).
+- **[Papa Francisco](examples/papa-francisco/)**. We estimated 438 roofs for 2023. An official field survey counted 529 buildings. A shared roof can hide separate entrances. Comparing [five years of imagery](https://papa-francisco.lebovitsnissim.chatgpt.site) helped agents distinguish adjoining roofs and raised our 2026 estimate from 444 to 497.
+- **[Rosario](examples/rosario/)**. Agents mapped [12 areas in seven neighborhoods](https://rosario-footprints.lebovitsnissim.chatgpt.site) without seeing OSM. They drew 500 outlines where OSM had 389. When I checked both maps against the imagery, the agents’ outlines looked as good as the hand-drawn ones and often better.
+- **[Pergamino](examples/pergamino/)**. Across 15 blocks in eight neighborhoods, satellite traces came close to the drone traces. The sharper drone photos showed more detail along roof edges.
+
+Based on these comparisons, we think Tandem can produce OSM-grade building footprints or better with Esri World Imagery and human review.
+
+Try **Tutorial → Examples → Rosario** and drag the **Swipe** divider to compare the maps yourself.
 
 ## Development
 
-From a checkout, use [uv](https://docs.astral.sh/uv/getting-started/installation/) to set up Python and the locked dependencies, including the optional GeoParquet reader.
+<details>
+<summary>Local setup, tests and CI</summary>
+
+[uv](https://docs.astral.sh/uv/getting-started/installation/) manages Python and dependencies. Browser tests require Node.js 22 or later.
 
 ```sh
 uv sync --locked --all-extras
 uv run --locked python scripts/serve.py
 ```
 
-The browser task test also uses Node.js 22 or later. Set `TANDEM_LANGUAGE=es` for Spanish terminal messages. You can switch languages separately in the browser.
-
-[CI](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. Ruff checks formatting, lint and common security issues. CI also checks JavaScript syntax, runs offline tests, audits dependencies with `uv audit` and scans workflows with zizmor.
+[CI](.github/workflows/ci.yml) runs Ruff, checks JavaScript syntax, runs offline tests and scans dependencies and workflows.
 
 ```sh
 uv run --locked ruff format .
@@ -69,6 +65,10 @@ uv run --locked --all-extras python -m unittest discover -s tests -v
 uv audit --locked
 uvx zizmor==1.33.1 --offline .github/workflows
 ```
+
+Set `TANDEM_LANGUAGE=es` for Spanish terminal messages. The browser has its own language setting.
+
+</details>
 
 ## Sources and contributions
 

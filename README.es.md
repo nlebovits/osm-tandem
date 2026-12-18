@@ -2,61 +2,61 @@
 
 [Read in English](README.md) · [![CI](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml/badge.svg)](https://github.com/nlebovits/osm-tandem/actions/workflows/ci.yml)
 
-Elegí un barrio y pedile a un agente de IA que trace sus edificios. Abrí el borrador en el navegador, corregí los contornos y las etiquetas, y decidí qué aportar a OpenStreetMap.
+Un agente de IA traza edificios para OpenStreetMap. Vos revisás los contornos en el navegador y decidís cuáles conservar.
 
 ## Inicio rápido
 
-Pegá esto en Claude Code, Codex o Gemini CLI con la sesión iniciada en tu computadora.
+Pegá este mensaje en Claude Code, Codex o Gemini CLI en tu computadora.
 
 ```text
 Instalá la skill de https://github.com/nlebovits/osm-tandem y abrí Tandem.
 ```
 
-El agente instala las dependencias, inicia el servidor local y te pasa un enlace. Abrilo, dibujá o importá un límite y elegí **Empezar a mapear**. El agente coordina el trazado y la revisión. El borrador se abre en la misma pestaña para que lo corrijas y exportes lo que apruebes.
+El agente instala Tandem e inicia un servidor local. Abrí el enlace que te pasa, dibujá o importá un límite y elegí **Empezar a mapear**. La próxima vez, basta con pedirle `Abrí Tandem`.
 
-La próxima vez, pedile `Abrí Tandem`.
+### Elegir imágenes
 
-## Elegir imágenes
+Usá Esri World Imagery o abrí **Imágenes** para agregar un GeoTIFF, la URL de un GeoTIFF optimizado para la nube o un catálogo STAC. Con **Buscar imágenes abiertas** podés encontrar fotos de dron en OpenAerialMap.
 
-El menú **Imágenes** del panel del proyecto muestra Esri World Imagery por defecto. Desde ahí podés abrir un GeoTIFF local o pegar la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona. Si elegís Esri, Tandem comprueba que el recorte visible cubra el límite antes de iniciar el agente. Podés trabajar sin fecha de captura, imágenes anteriores o NDVI.
+### Revisar y exportar
 
-## Comparar y editar
+El borrador se abre en la misma pestaña. Seleccioná un techo, ajustá los vértices y las etiquetas y aprobá o rechazá el contorno. Si tenés dudas, dejalo pendiente.
 
-En **Tutorial → Ejemplos → Rosario**, arrastrá el divisor de la **Vista dividida** para comparar el borrador con OpenStreetMap. Seleccioná **Primera pasada** para ver qué cambió con la revisión de las imágenes históricas.
-
-Si aparece **Bordes sugeridos** en el filtro de revisión, seleccioná un techo para comparar el cambio propuesto. Antes de aprobar, podés aplicar el cambio o restaurar el contorno original.
-
-Cada contorno empieza pendiente. Seleccioná un techo, ajustá sus vértices y etiquetas, y aprobalo o rechazalo.
-
-**Guardar** descarga una sesión que podés volver a abrir. **Exportar → GeoJSON de aprobados** guarda solo los contornos aprobados y sus etiquetas. Tandem nunca sube cambios a OSM.
+**Guardar** descarga una sesión que podés volver a abrir. **Exportar → GeoJSON de aprobados** guarda solo los contornos aprobados. Tandem nunca sube cambios a OSM.
 
 ## Qué incluye la guía del agente
 
-[La misma guía](SKILL.es.md) se encarga de la instalación y de cada tarea de mapeo. El agente a cargo reparte el trabajo entre otros agentes cuando puede delegar. Si trabaja solo, sigue los mismos pasos en secuencia.
+[La guía](SKILL.es.md) sirve tanto para un agente como para un equipo. En ambos casos, los pasos son los mismos.
 
-1. **Buscar y alinear imágenes.** Consultá [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) y Esri Wayback. Compará puntos de referencia estables entre fechas y comprobá cuánto desplazamiento queda.
-2. **Trazar techos.** Dividí la zona en teselas. Seguí los aleros, verificá la dirección de las sombras y buscá edificios que hayan quedado sin trazar en los patios. Mantené los contornos existentes fuera del primer trazado.
-3. **Revisar techos ambiguos.** Compará todas las fechas disponibles. Una imagen más antigua puede mostrar una separación entre edificios que hoy se tocan. Tandem resalta los bordes visibles en al menos tres capturas y sugiere ajustes pequeños para que los revises. El índice de vegetación de Sentinel-2 (NDVI) puede ayudar a identificar jardines, aunque un mismo píxel puede abarcar parte de un jardín y de un techo.
-4. **Armar el borrador.** Revisá las uniones entre teselas para detectar huecos, duplicados y superposiciones. Marcá los contornos dudosos y las zonas sin imágenes para que los revise una persona.
+1. Buscar imágenes recientes e históricas en [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) y Esri Wayback. Alinearlas con puntos de referencia que no hayan cambiado.
+2. Trazar techos sin ver los contornos existentes. Cuando haya dudas, consultar las sombras, las imágenes anteriores y el índice de vegetación de Sentinel-2 (NDVI), según la información disponible.
+3. Revisar las uniones entre teselas para detectar huecos, duplicados y superposiciones. Marcar los contornos dudosos para que los revises.
 
 ## Cómo lo desarrollamos
 
-Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Tutorial → Ejemplos** para explorar 26 mapas de Rosario, Papa Francisco y Pergamino.
+Probamos Tandem principalmente en barrios populares de Argentina y sus alrededores. Cada comparación nos ayudó a ajustar las instrucciones.
 
-- En **[Papa Francisco](examples/papa-francisco/)**, comparamos los 438 techos que estimamos para 2023 con las 529 edificaciones que relevó el ReNaBaP en el barrio. Una misma edificación puede tener varios techos. Para 2026, a partir de los 444 contornos originales y la revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site), estimamos 497 techos.
-- En **[Rosario](examples/rosario/)**, ocultamos OSM durante el trazado. La [comparación de 12 zonas](https://rosario-footprints.lebovitsnissim.chatgpt.site) abarcó 500 contornos trazados por el agente y 389 elementos de OSM. Al mirar las imágenes, muchas veces preferí los contornos del agente.
-- En **[Pergamino](examples/pergamino/)**, al comparar imágenes satelitales y de dron en nueve manzanas encontramos desplazamientos sistemáticos. Agregamos controles de alineación y repetimos el ejercicio en [otras 12 manzanas de Argentina](examples/argentina/).
+- **[Papa Francisco](examples/papa-francisco/)**. Para 2023 estimamos 438 techos. Un relevamiento oficial en el barrio registró 529 edificaciones. Desde arriba, un mismo techo puede ocultar varias entradas. Comparar [imágenes de cinco años](https://papa-francisco.lebovitsnissim.chatgpt.site) ayudó a distinguir techos contiguos y elevó la estimación de 2026 de 444 a 497.
+- **[Rosario](examples/rosario/)**. Los agentes mapearon [12 zonas de siete barrios](https://rosario-footprints.lebovitsnissim.chatgpt.site) sin ver los datos de OSM. Trazaron 500 contornos donde la comunidad había dibujado 389. Al comparar ambos mapas con las imágenes, me pareció que los trazados de los agentes eran tan buenos como los manuales y, muchas veces, mejores.
+- **[Pergamino](examples/pergamino/)**. En 15 manzanas de ocho barrios, los trazados sobre imágenes satelitales se acercaron mucho a los que hicimos con fotos de dron. Las fotos de dron permitieron trazar los bordes con más precisión.
+
+Estas comparaciones nos hacen pensar que, con Esri World Imagery y revisión humana, Tandem puede producir contornos de calidad igual o superior a la de OSM.
+
+Abrí **Tutorial → Ejemplos → Rosario** y arrastrá el separador de la **Vista dividida** para comparar los mapas.
 
 ## Desarrollo
 
-Desde una copia del repositorio, usá [uv](https://docs.astral.sh/uv/getting-started/installation/) para preparar Python y las dependencias con sus versiones fijadas, incluido el lector opcional de GeoParquet.
+<details>
+<summary>Instalación local, pruebas e integración continua</summary>
+
+Usá [uv](https://docs.astral.sh/uv/getting-started/installation/) para instalar Python y las dependencias. La prueba del navegador también requiere Node.js 22 o posterior.
 
 ```sh
 uv sync --locked --all-extras
 uv run --locked python scripts/serve.py
 ```
 
-La [integración continua](.github/workflows/ci.yml) se ejecuta en cada pull request y en los cambios que se suben a `main`. Verifica el formato y las reglas de análisis estático y seguridad de Ruff, comprueba la sintaxis de JavaScript y ejecuta pruebas sin conexión. También usa `uv audit` para detectar vulnerabilidades conocidas en las dependencias fijadas y zizmor para revisar la seguridad de los flujos de GitHub Actions.
+La [integración continua](.github/workflows/ci.yml) usa Ruff, verifica la sintaxis de JavaScript, ejecuta las pruebas sin conexión y analiza la seguridad de las dependencias y los flujos de trabajo.
 
 ```sh
 uv run --locked ruff format .
@@ -66,7 +66,9 @@ uv audit --locked
 uvx zizmor==1.33.1 --offline .github/workflows
 ```
 
-La prueba del paquete de tareas del navegador también usa Node.js 22 o posterior. Para ver la ayuda y los mensajes de la terminal en español, anteponé `TANDEM_LANGUAGE=es` al comando. Por ejemplo, `TANDEM_LANGUAGE=es uv run --locked python scripts/serve.py`. En el navegador podés elegir el idioma por separado.
+Usá `TANDEM_LANGUAGE=es` para ver los mensajes de la terminal en español. En el navegador podés elegir el idioma por separado.
+
+</details>
 
 ## Fuentes y contribuciones
 
