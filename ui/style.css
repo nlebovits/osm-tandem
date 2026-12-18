@@ -484,12 +484,10 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
 /* Boundary selection and agent handoff share the editor's map. */
-body:not(.planning) :is(#project,#steps,#repo,#layerBoundary),
+body:not(.planning) :is(#project,#steps,#layerBoundary),
 .planning :is(#summary,#mode,#save,#export,#addRef,#select,#trace,#area,#legend,#queue,#newTask,#footprintsRow),
 .planning:not(.drawing) #tools, .planning.drawing #project { display: none }
 header a { pointer-events: auto }
-#repo { display: inline-flex; align-items: center; text-decoration: none; font-size: .875rem; font-weight: 495; line-height: 1.35; color: var(--paper) }
-#repo:hover { background-color: #253738 }
 .planning #open { color: #ffda96 }
 #steps {
   position: absolute;
@@ -565,12 +563,11 @@ header a { pointer-events: auto }
   .planning #dock { top: 98px; transform: none }
   .planning:not(.drawing) #lower { top: 83px; bottom: auto; width: calc(100vw - 104px); left: var(--edge); transform: none }
   .planning #eyebrow { font-size: .67rem; white-space: normal }
-  .planning #repo { font-size: .8rem }
   #instructions,#project #place { font-size: 1rem }
 }
 @media (max-width: 435px) {
   .planning #examples { width: 28px; font-size: 0; gap: 0 }
-  .planning #open,.planning #repo { font-size: .77rem; padding-inline: 8px }
+  .planning #open { font-size: .77rem; padding-inline: 8px }
   .planning .actions { flex-shrink: 0 }
 }
 @media (max-height: 620px) {
@@ -579,9 +576,6 @@ header a { pointer-events: auto }
   #project { max-height: calc(100dvh - 117px) }
   .planning #dock { top: 53%; transform: translateY(-50%) }
   .planning.drawing #lower { left: 50%; width: min(92vw,480px) }
-}
-@media (max-width: 360px) {
-  .planning #repo { display: none }
 }
 
 #pickSource { justify-content: space-between; color: var(--dim); padding: 3px 1px 5px }
@@ -679,17 +673,8 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 #body input[type=password] { font-family: inherit }
 #project:not(:has(#prepare[hidden])) { scrollbar-width: thin }
 
-#language {
-  pointer-events: auto;
-  appearance: none;
-  padding: 8px 19px 8px 10px;
-  background-position: right 6px center;
-  background-size: 10px;
-  font-size: .79rem;
-}
 :lang(es) #save span:empty { display: none; }
 @media (max-width: 430px) {
-  #language { padding-inline: 6px; background-image: none }
   :lang(es) #examples { width: 28px; font-size: 0; gap: 0; }
 }
 
@@ -706,7 +691,7 @@ header .actions, #mode { flex-shrink: 0 }
 }
 @media (min-width: 951px) and (max-width: 1340px) {
   #mode button { padding-inline: 9px }
-  .actions .badge:not(#language) { padding-inline: 10px }
+  .actions .badge { padding-inline: 10px }
   #fullscreen { display: none }
 }
 @media (min-width: 951px) and (max-width: 1160px) {
@@ -719,12 +704,9 @@ header .actions, #mode { flex-shrink: 0 }
 @media (min-width: 951px) and (max-width: 1050px), (min-width: 621px) and (max-width: 735px), (max-width: 500px) {
   #examples { width: 28px; font-size: 0; gap: 0; padding-inline: 5px }
 }
-@media (max-width: 500px) {
-  .planning #repo { display: none }
-}
 @media (max-width: 410px) {
   #mode button { font-size: .75rem; padding-inline: 6px }
-  .actions .badge:not(#newTask), #language { padding-inline: 5px; font-size: .75rem }
+  .actions .badge:not(#newTask) { padding-inline: 5px; font-size: .75rem }
   .brand h1 img { width: 96px }
 }
 
@@ -767,24 +749,99 @@ footer > div { min-width: 0; overflow-wrap: anywhere }
 #sources { color: #ffda96; font-size: .84rem; padding: 6px 0 0; white-space: normal; text-align: left }
 #measurements { color: var(--dim); font-size: .83rem; line-height: 1.4; white-space: pre-line; margin: -4px 0 10px; overflow-wrap: anywhere }
 
-/* Keep the live map interactive while the local agent saves each tile. */
+/* Header controls share a square hit area and retain the platform language menu. */
+header .actions :is(#repo,#languagePicker) {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0; pointer-events: auto;
+  color: var(--paper); cursor: pointer; transition: background-color .15s, transform .15s;
+}
+#repo svg { width: 19px; height: 19px }
+#languagePicker { position: relative; margin: 0 }
+#languagePicker svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+#languagePicker:focus-within { outline: 2px solid var(--amber); outline-offset: 3px }
+header .actions :is(#repo,#languagePicker):hover { background-color: #253738 }
+header .actions :is(#repo,#languagePicker):active { transform: scale(.965) }
+#language { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 1rem }
+@media (max-width: 1250px) {
+  header .actions :is(#repo,#languagePicker) { width: 36px; height: 36px }
+}
+@media (max-width: 620px) {
+  header .actions :is(#repo,#languagePicker) { width: 33px; height: 33px }
+  #repo svg { width: 17px; height: 17px }
+  #languagePicker svg { width: 19px; height: 19px }
+}
+@media (max-width: 1160px) {
+  body:not(.planning) header .actions #repo { display: none }
+}
+@media (max-width: 335px) {
+  .planning header .actions #repo { display: none }
+}
+
+/* The same log moves into a wide dialog for reading long command results. */
 #live { font-variant-numeric: tabular-nums }
-#live h2 { font-size: 1.14rem; letter-spacing: -.025em }
+#project #live h2 { font-size: 1.1rem; letter-spacing: -.025em }
 #outlineCount { color: var(--mint); font-weight: 580 }
 #clock, #activity span { color: var(--dim); font-size: .79rem }
 #activity {
-  margin: 15px 0 9px; padding: 6px 0; border-block: 1px solid var(--line);
-  overflow-y: auto; max-height: min(27dvh,230px); scrollbar-width: thin;
+  margin: 11px 0 4px; padding: 4px 0 0; border-top: 1px solid var(--line);
+  overflow-y: auto; max-height: clamp(42px,11dvh,108px); scrollbar-width: thin;
 }
 #activity li {
   display: grid; grid-template-columns: 39px 1fr; align-items: baseline;
-  padding: 6px 0; font-size: .82rem; line-height: 1.45; color: var(--dim);
+  padding: 4px 0; font-size: .81rem; line-height: 1.4; color: var(--dim);
 }
 #activity li:first-child { color: var(--paper); font-weight: 540 }
 #activity li:first-child span { color: var(--mint) }
-#project #live .fine { font-size: .79rem; line-height: 1.4; color: var(--dim) }
-#live #stopRun { margin: 6px 0 0 }
-@media (max-width: 650px) {
-  #activity { max-height: 14dvh; margin-block: 7px }
-  #project #live p { margin: 8px 0 }
+#project #live .fine, #truncated { font-size: .77rem; line-height: 1.4; color: var(--dim) }
+#live #stopRun { margin: 12px 0 0 }
+#outputPanel { position: relative; border-top: 1px solid var(--line); margin-top: 12px; min-width: 0 }
+.outputHead { padding: 7px 0; gap: 5px }
+.outputHead h3 { font-size: .9rem; margin: 0; letter-spacing: -.01em }
+.outputHead .row { gap: 2px; margin-right: -6px }
+.outputHead button { width: 30px; height: 30px; color: var(--dim) }
+.outputHead button svg { width: 17px; height: 17px }
+#copyStatus { font-size: .72rem; color: var(--mint); margin-right: 4px }
+#transcript {
+  height: clamp(148px,calc(100dvh - var(--start) - 422px),355px);
+  overflow: auto; scrollbar-width: thin; overscroll-behavior: contain;
+  user-select: text; overflow-wrap: anywhere; padding-right: 5px;
+  font-size: .84rem; line-height: 1.48;
+}
+#transcript:focus-visible { outline-offset: 1px; border-radius: 4px }
+#transcript:not(:empty) + #waitingOutput { display: none }
+#waitingOutput { position: absolute; left: 0; top: 50px }
+.outputEntry + .outputEntry { margin-top: 14px }
+.outputEntry > div:first-child {
+  color: #b6c4c0; font-size: .735rem; font-weight: 520;
+  font-variant-numeric: tabular-nums; margin-bottom: 3px;
+}
+.outputEntry.message > div:first-child { color: var(--mint) }
+.outputEntry.error > div:first-child,.outputEntry.error pre { color: #ffb39e }
+.outputEntry.tool > div:first-child { color: #ffda96 }
+.outputEntry > div + div,.outputEntry pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 }
+.outputEntry pre {
+  font: .775rem/1.48 ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: #d3dfdc; tab-size: 2;
+}
+#followOutput {
+  position: sticky; bottom: 4px; display: flex; margin: -32px auto 0;
+  background: #29413f; color: var(--paper); padding: 7px 13px;
+  box-shadow: 0 2px 12px #08161677; font-size: .79rem; border: 1px solid var(--line);
+}
+#outputDialog { width: min(810px,94vw); overflow: hidden; padding: 17px 22px 22px }
+#outputDialog #outputPanel { margin: 0; border: none }
+#outputDialog .outputHead { margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid var(--line) }
+#outputDialog .outputHead h3 { font-size: 1.05rem }
+#outputDialog #waitingOutput { color: var(--dim); font-size: .9rem }
+#outputDialog #transcript { height: min(64dvh,740px); font-size: .935rem; padding-right: 12px }
+#outputDialog .outputEntry pre { font-size: .85rem }
+#outputSlot #closeOutput,#outputDialog #expandOutput { display: none }
+#lastOutput,#reviewOutput { font-size: .84rem; color: #ffda96; padding: 7px 0 3px; margin-right: 10px }
+@media (max-width: 640px), (max-height: 690px) {
+  #activity { max-height: 52px; margin-block: 5px }
+  #outputPanel { margin-top: 7px }
+  .outputHead { padding: 3px 0 }
+  #transcript { height: clamp(100px,calc(60dvh - 262px),224px) }
+  #outputDialog { padding: 12px 16px 16px }
+  #live #stopRun { margin-top: 8px }
 }

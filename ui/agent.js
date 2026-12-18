@@ -1,3 +1,4 @@
+import { appendOutput,resetOutput } from './output.js';
 import { serverError, t } from './i18n.js';
 // The browser and the CLI share one local Tandem server.
 const $=id=>document.getElementById(id);
@@ -139,7 +140,7 @@ export function agentDialog({run,modal,el,photo,raster,esri,task,start}){
   configure();
 }
 
-// The server sends only public milestones and validated tile geometries.
+// Events share a single response. Only the final result enters the editor.
 export async function readRun(response,update){
   if(!response.ok||!response.headers.get('content-type')?.includes('application/x-ndjson')){
     const value=await response.json().catch(()=>null);
@@ -180,6 +181,7 @@ export async function watchRun({bytes,id,name,level},map){
   let last=start,total=0;
   const locked=['examples','newTask','open','language','layers','setup','save','export'];
   for(const key of locked)$(key).inert=true;
+  resetOutput();
   $('live').hidden=false;
   $('learn').hidden=$('prepare').hidden=true;
   $('phase').textContent=labels[id]+' · '+t('Live');
@@ -201,11 +203,12 @@ export async function watchRun({bytes,id,name,level},map){
     const now=Date.now();
     $('clock').textContent=duration(now-start);
     $('lastUpdate').textContent=now-last>=45000
-      ?t('No new milestones for {time}. Check the server terminal for details.',{time:duration(now-last)})
+      ?t('No new output for {time}.',{time:duration(now-last)})
       :t('Last activity {time} ago',{time:duration(now-last)});
   }
   function update(event){
     if(event.type==='heartbeat')return;
+    if(event.type==='output')appendOutput(event,duration(Date.now()-start),labels[id]);
     if(event.type==='phase'&&Object.hasOwn(stages,event.phase))record(t(stages[event.phase]));
     if(event.type==='grid'){
       tiles.clear();total=event.total;
@@ -233,8 +236,13 @@ export async function watchRun({bytes,id,name,level},map){
       const evidence=result.evidence??={};
       evidence.activity=Array.from($('activity').children,row=>row.firstChild.textContent+' · '+row.lastChild.textContent).reverse();
     }
+    if(result.blocked)update({type:'output',kind:'error',text:result.reason});
     return result;
+  }catch(error){
+    update({type:'output',kind:'error',text:error.name==='AbortError'?t('Run cancelled. Your boundary is still open.'):error.message});
+    throw error;
   }finally{
+    $('lastOutput').hidden=!$('transcript').childElementCount;
     controller.abort();clearInterval(timer);
     $('stopRun').onclick=null;$('stopRun').disabled=false;
     for(const key of locked)$(key).inert=false;

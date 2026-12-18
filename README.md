@@ -15,6 +15,8 @@ Follow “Open Tandem locally” in SKILL.md and give me the link.
 
 Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependencies and start a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. Follow the activity log and watch outlines appear as the agent saves each tile. The final draft opens in the same tab with every outline pending review.
 
+**Agent output** shows messages, commands, results and errors as the local CLI reports them. Expand the transcript to debug a run or copy it before switching projects. Tandem keeps the latest 600 entries in this tab and shortens long output. Check for sensitive details before sharing.
+
 ## Choose imagery
 
 Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area. With Esri selected, Tandem checks that the visible crop covers the boundary before it starts the agent. A missing capture date, historical image or NDVI layer won’t block tracing.

@@ -1,5 +1,6 @@
 import { getLanguage, initializeLanguage, locale, t } from './i18n.js';
 import {connect,philadelphia,isAerialPhoto} from './imagery.js';
+import {setupOutput,resetOutput,expandOutput} from './output.js';
 import {agentDialog,detectAgent,renderAgentLabels,watchRun} from './agent.js';
 const home={point:[-57.96140737,-34.97559045],name:'Los Hornos, La Plata, Argentina'};
 import { ReviewMap, releaseFor, valid, rings, areaM2, xy } from './map.js';
@@ -100,8 +101,9 @@ function normalize(input,name) {
   }
   return d;
 }
-function openData(data,entry=null,plan=false) {
+function openData(data,entry=null,plan=false,fromRun=false) {
   if((changed||map.points.length)&&!confirm(t('Discard unsaved changes and open a different map?')))return;
+  if(!fromRun)resetOutput();
   planning=plan;
   stopSearch();
   document.body.classList.toggle('planning',planning);
@@ -963,6 +965,7 @@ function githubLinks(){
     a.target='_blank';a.rel='noopener';
   }
 }
+setupOutput();
 function configure(run){
   agentDialog({
     modal,el,run,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
@@ -980,6 +983,7 @@ function configure(run){
         if(e.name==='AbortError'){message(t('Run cancelled. Your boundary is still open.'));return}
         modal(t('Mapping stopped'));
         el('p',e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message);
+        if($('transcript').childElementCount)item(t('View agent output'),()=>{if($('outputDialog').open)$('dialog').close();else expandOutput()});
         item(t('Back to settings'),()=>{$('dialog').close();configure(true)});
         item(t('Return to map'),()=>$('dialog').close());
       }
@@ -993,7 +997,8 @@ function receive(result){
   delete draft.study;
   for(const f of draft.draft.features)f.properties.status='pending';
   const raster=map.base==='raster'?map.raster:null;
-  dirty(false);openData(draft);
+  dirty(false);openData(draft,null,false,true);
+  $('reviewOutput').hidden=!$('transcript').childElementCount;
   if(raster&&!draft.photo){map.raster=raster;setMap('raster')}
   collapse(false);dirty(true);if(draft.draft.features.length)message(t('{count} footprints ready for review.',{count:fmt(draft.draft.features.length)}));
 }
@@ -1212,7 +1217,7 @@ window.addEventListener('beforeunload',e=>{
   if(!$('live').hidden||changed||tagsDirty||map.points.length||current&&$('notes').value!==(current.properties.reviewNote||'')){e.preventDefault();e.returnValue=''}
 });
 window.addEventListener('keydown',e=>{
-  if(!$('live').hidden||tour.open||$('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+  if($('outputDialog').open||!$('live').hidden||tour.open||$('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
   if(e.key==='Escape'){
     if($('layerPanel').matches(':popover-open'))return;
     if(current)$('overview').click();

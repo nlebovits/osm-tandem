@@ -15,6 +15,8 @@ Seguí «Abrir Tandem en tu computadora» en SKILL.es.md y pasame el enlace.
 
 El agente usa [uv](https://docs.astral.sh/uv/) para instalar las dependencias con las versiones fijadas e iniciar un servidor local. Abrí el enlace y buscá un barrio. Dibujá un límite o importá un polígono GeoJSON. Elegí **Ejecutar agente** y luego **Empezar a mapear**. Seguí la actividad y los contornos en el mapa a medida que el agente guarda cada tesela. El borrador final se abre en la misma pestaña con todos los contornos pendientes de revisión.
 
+**Mensajes del agente** muestra los mensajes, comandos, resultados y errores a medida que los informa el agente local. Podés ampliar el registro para investigar un problema o copiarlo antes de cambiar de proyecto. Tandem conserva las últimas 600 entradas en esta pestaña y acorta los textos largos. Revisá si hay datos sensibles antes de compartirlos.
+
 ## Elegir imágenes
 
 Empezá con Esri World Imagery, abrí un GeoTIFF local o pegá la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona. Si elegís Esri, Tandem comprueba que el recorte visible cubra el límite antes de iniciar el agente. Podés trabajar sin fecha de captura, imágenes anteriores o NDVI.

@@ -55,6 +55,8 @@ export function initializeLanguage(select, onChange) {
 }
 
 export function serverError(message) {
+  const exit=/^(codex|claude|gemini) stopped \(exit (-?\d+)\)\.$/.exec(message);
+  if(exit)return t('{agent} stopped (exit {code}).',{agent:exit[1],code:exit[2]});
   const stopped = /^(codex|claude|gemini|Codex|Claude Code|Gemini CLI) stopped\. Check the server terminal for details\.$/.exec(message);
   if (stopped) return t('{agent} stopped. Check the server terminal for details.', {agent: stopped[1]});
   return t(message);

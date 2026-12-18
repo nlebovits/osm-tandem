@@ -68,6 +68,7 @@ import sys,json,time
 from pathlib import Path
 from tandem import main
 
+print(json.dumps({'type':'assistant','message':{'content':[{'type':'text','text':'Opening the map crop.'}]}}),flush=True)
 job=Path('work/block-a')
 def invoke(*args):
     sys.argv=['tandem.py',*args]
@@ -157,7 +158,13 @@ class LiveTests(unittest.TestCase):
                     self.assertEqual(
                         events[-1]["type"], "result", events[-1].get("error")
                     )
+                    output = [e for e in events if e["type"] == "output"]
+                    self.assertEqual(
+                        [e["text"] for e in output], ["Opening the map crop."]
+                    )
+                    self.assertNotIn("Opening the map crop.", json.dumps(events[-1]))
                     tiles = [e for e in events if e["type"] == "tile"]
+                    self.assertLess(events.index(output[0]), events.index(tiles[0]))
                     self.assertEqual([e["pass"] for e in tiles], ["first", "reviewed"])
                     self.assertNotEqual(tiles[0]["rings"], tiles[1]["rings"])
                     final = events[-1]["draft"]["draft"]["features"]

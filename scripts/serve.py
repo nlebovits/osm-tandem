@@ -4,6 +4,7 @@ import argparse
 import json
 import mimetypes
 import os
+import queue
 import re
 import secrets
 import select
@@ -23,6 +24,7 @@ from language import tr
 from shapely import transform
 from shapely.geometry import shape
 from tandem import boundary, project, read, tile_results, write_crop
+from transcript import Transcript
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = secrets.token_urlsafe(24)
@@ -57,6 +59,8 @@ PROMPT = (
     "and evidence.ndviDate (date or null). Describe any coverage gaps in description. "
     "Write the session description, review notes and handoff in request.language "
     "(en or es). Preserve field names, IDs, dates and OSM tags. "
+    "Give the mapper brief updates in public messages as you work. Name sources "
+    "you actually checked, describe failures and explain any fallback you use. "
     "Use work/block-a for prepare. Update progress.txt in the workspace root "
     "at each phase with one word: search, wayback, ndvi, align, trace, history, review, assemble. "
     "Save each tile's first.json and reviewed.json incrementally as valid JSON "
@@ -127,7 +131,7 @@ def prepare_view(work, area, imagery):
         raise ValueError(missing) from exc
 
 
-def command(agent, model, effort):
+def command(agent, model, effort, stream=False):
     if agent not in AGENTS or not shutil.which(agent):
         raise ValueError("Agent is not installed on this computer.")
     cmd = {
@@ -142,6 +146,14 @@ def command(agent, model, effort):
         "claude": ["claude", "-p", "--permission-mode", "acceptEdits"],
         "gemini": ["gemini", "--approval-mode", "auto_edit"],
     }[agent]
+    if stream:
+        cmd.extend(
+            {
+                "codex": ["--json"],
+                "claude": ["--output-format", "stream-json", "--verbose"],
+                "gemini": ["--output-format", "stream-json"],
+            }[agent]
+        )
     if model:
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}", model):
             raise ValueError("Invalid model ID.")
@@ -182,7 +194,7 @@ def stamp(path, limit):
 
 
 class Activity:
-    """Observe public milestones only. Never forward a CLI transcript."""
+    """Observe the phase file and validated preview geometries."""
 
     def __init__(self, work, emit):
         self.work = work
@@ -300,8 +312,75 @@ def stop_process(proc):
         proc.kill()
 
 
+def read_pipe(pipe, stderr, messages, stop):
+    # Bound lines (including base64 image events) and queue memory. Readers
+    # never write to the socket, so two streams cannot interleave JSON bytes.
+    limit = 2 * 1024**2
+    try:
+        while not stop.is_set():
+            line = pipe.readline(limit)
+            if not line:
+                break
+            if len(line) == limit and not line.endswith(b"\n"):
+                while line and not line.endswith(b"\n"):
+                    line = pipe.readline(limit)
+                continue
+            while not stop.is_set():
+                try:
+                    messages.put((stderr, line), timeout=0.2)
+                    break
+                except queue.Full:
+                    continue
+    except (OSError, ValueError):
+        return
+
+
+def monitor(proc, work, conn, agent, emit, start):
+    """Drain both CLI pipes while continuing to poll previews and cancellation."""
+    messages = queue.Queue(maxsize=16)
+    stop = threading.Event()
+    readers = []
+    if emit:
+        activity = Activity(work, emit)
+        transcript = Transcript(agent, emit)
+        activity.update({"type": "phase", "phase": "started"})
+        for pipe, is_error in ((proc.stdout, False), (proc.stderr, True)):
+            thread = threading.Thread(
+                target=read_pipe, args=(pipe, is_error, messages, stop), daemon=True
+            )
+            readers.append(thread)
+            thread.start()
+    next_scan = start
+    try:
+        while (
+            proc.poll() is None
+            or any(t.is_alive() for t in readers)
+            or not messages.empty()
+        ):
+            if (
+                select.select([conn], [], [], 0 if emit else 0.6)[0]
+                or time.monotonic() - start > 3600
+            ):
+                raise ValueError("Run cancelled or exceeded one hour.")
+            if not emit:
+                continue
+            if time.monotonic() >= next_scan:
+                activity.poll()
+                next_scan = time.monotonic() + 0.75
+            try:
+                stderr, line = messages.get(timeout=0.12)
+            except queue.Empty:
+                continue
+            transcript.feed(line.decode("utf-8", "replace"), stderr)
+        if emit:
+            transcript.flush()
+            activity.poll()
+    finally:
+        stop.set()
+
+
 def execute(work, conn, agent, model, effort, emit=None):
-    cmd = command(agent, model, effort)
+    cmd = command(agent, model, effort, stream=bool(emit))
     region = boundary(work / "boundary.geojson").__geo_interface__
     start = time.monotonic()
     # Let agent commands use the server's Python even when the agent started
@@ -317,24 +396,18 @@ def execute(work, conn, agent, model, effort, emit=None):
         cmd,
         cwd=work,
         stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE if emit else None,
+        stderr=subprocess.PIPE if emit else None,
         start_new_session=os.name == "posix",
         env=env,
     ) as proc:
         try:
-            activity = Activity(work, emit) if emit else None
-            if activity:
-                activity.update({"type": "phase", "phase": "started"})
-            while proc.poll() is None:
-                if (
-                    select.select([conn], [], [], 1.0)[0]
-                    or time.monotonic() - start > 3600
-                ):
-                    raise ValueError("Run cancelled or exceeded one hour.")
-                if activity:
-                    activity.poll()
+            monitor(proc, work, conn, agent, emit, start)
         finally:
             stop_process(proc)
         if proc.returncode:
+            if emit:
+                raise ValueError(f"{agent} stopped (exit {proc.returncode}).")
             raise ValueError(f"{agent} stopped. Check the server terminal for details.")
     output = work / "reviewed.tandem.json"
     if not output.exists():
@@ -349,7 +422,7 @@ def execute(work, conn, agent, model, effort, emit=None):
         gaps = work / "gaps.txt"
         if not gaps.is_file() or gaps.resolve() != gaps or gaps.stat().st_size > 8192:
             raise ValueError(
-                "No draft returned. Check the local server terminal and agent permissions."
+                "No draft returned. Check the agent output and permissions."
             )
         # Keep the mapper's task and source selection available for retry.
         return {"blocked": True, "reason": read(gaps).strip()}
