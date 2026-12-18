@@ -14,6 +14,8 @@ Instalá la skill de https://github.com/nlebovits/osm-tandem y abrí Tandem.
 
 El agente instala Tandem e inicia un servidor local. Abrí el enlace que te pasa, dibujá o importá un límite y elegí **Empezar a mapear**. La próxima vez, basta con pedirle `Abrí Tandem`.
 
+https://github.com/user-attachments/assets/e52f6e2c-efba-4a38-bf03-94a6bddfed71
+
 ### Elegir imágenes
 
 Usá Esri World Imagery o abrí **Imágenes** para agregar un GeoTIFF, la URL de un GeoTIFF optimizado para la nube o un catálogo STAC. Con **Buscar imágenes abiertas** podés encontrar fotos de dron en OpenAerialMap.
@@ -35,6 +37,8 @@ El borrador se abre en la misma pestaña. Seleccioná un techo, ajustá los vér
 ## Cómo lo desarrollamos
 
 Probamos Tandem principalmente en barrios populares de Argentina y sus alrededores. Cada comparación nos ayudó a ajustar las instrucciones.
+
+https://github.com/user-attachments/assets/ea31ff27-8ad4-4526-b0de-ee71e07ad683
 
 - **[Papa Francisco](examples/papa-francisco/)**. Para 2023 estimamos 438 techos. Un relevamiento oficial en el barrio registró 529 edificaciones. Desde arriba, un mismo techo puede ocultar varias entradas. Comparar [imágenes de cinco años](https://papa-francisco.lebovitsnissim.chatgpt.site) ayudó a distinguir techos contiguos y elevó la estimación de 2026 de 444 a 497.
 - **[Rosario](examples/rosario/)**. Los agentes mapearon [12 zonas de siete barrios](https://rosario-footprints.lebovitsnissim.chatgpt.site) sin ver los datos de OSM. Trazaron 500 contornos donde la comunidad había dibujado 389. Al comparar ambos mapas con las imágenes, me pareció que los trazados de los agentes eran tan buenos como los manuales y, muchas veces, mejores.

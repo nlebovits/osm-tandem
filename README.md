@@ -14,6 +14,8 @@ Install the skill from https://github.com/nlebovits/osm-tandem and open Tandem.
 
 Your agent installs Tandem and starts a local server. Open the link it gives you, draw or import a boundary, then click **Start mapping**. Next time, just ask your agent to `Open Tandem`.
 
+https://github.com/user-attachments/assets/e52f6e2c-efba-4a38-bf03-94a6bddfed71
+
 ### Choose imagery
 
 Start with Esri World Imagery or use **Imagery** to add a GeoTIFF, a cloud-optimized GeoTIFF URL or a STAC catalog. **Find open imagery** looks for drone photos on OpenAerialMap.
@@ -35,6 +37,8 @@ The draft opens in the same tab. Select a roof, adjust its corners and tags, the
 ## How we developed it
 
 We tested Tandem mainly in and around informal settlements in Argentina. We refined the instructions after each comparison.
+
+https://github.com/user-attachments/assets/ea31ff27-8ad4-4526-b0de-ee71e07ad683
 
 - **[Papa Francisco](examples/papa-francisco/)**. We estimated 438 roofs for 2023. An official field survey counted 529 buildings. A shared roof can hide separate entrances. Comparing [five years of imagery](https://papa-francisco.lebovitsnissim.chatgpt.site) helped agents distinguish adjoining roofs and raised our 2026 estimate from 444 to 497.
 - **[Rosario](examples/rosario/)**. Agents mapped [12 areas in seven neighborhoods](https://rosario-footprints.lebovitsnissim.chatgpt.site) without seeing OSM. They drew 500 outlines where OSM had 389. When I checked both maps against the imagery, the agents’ outlines looked as good as the hand-drawn ones and often better.
