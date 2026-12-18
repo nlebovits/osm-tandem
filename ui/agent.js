@@ -179,7 +179,7 @@ const duration=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padSt
 export async function watchRun({bytes,id,name,level},map){
   const controller=new AbortController(),start=Date.now(),tiles=new Map();
   let last=start,total=0;
-  const locked=['examples','newTask','open','language','layers','setup','save','export'];
+  const locked=['tutorial','newTask','open','language','layers','setup','save','export'];
   for(const key of locked)$(key).inert=true;
   resetOutput();
   $('live').hidden=false;

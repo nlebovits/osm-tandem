@@ -25,7 +25,7 @@ The **Imagery** menu in the project panel starts with Esri World Imagery. Use it
 
 ## Compare and edit
 
-In **Examples → Rosario**, drag the **Swipe** divider to compare the draft with OpenStreetMap. Select **First pass** to see what historical review changed.
+In **Tutorial → Examples → Rosario**, drag the **Swipe** divider to compare the draft with OpenStreetMap. Select **First pass** to see what historical review changed.
 
 If you see **Suggested edges** in the review filter, select a roof to compare the proposed change. You can apply it or restore the original before approving.
 
@@ -44,7 +44,7 @@ Every footprint starts pending. Select a roof, adjust its corners and tags as ne
 
 ## How we developed it
 
-We refined the instructions through visual comparisons in Argentina. Open **Examples** to explore [all 39 maps](examples/index.json).
+We refined the instructions through visual comparisons in Argentina. Open **Tutorial → Examples** to explore 27 maps from Rosario, Los Hornos, Papa Francisco and Pergamino.
 
 - In **[Los Hornos](examples/los-hornos/)**, we traced 49 sections of Ex Club Planeadores and used shadows and vegetation to check uncertain outlines.
 - In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. That estimate includes 17 roofs without a January trace. The map keeps the original outlines and offers two later comparisons with 470 candidate structures and 659 roof planes.

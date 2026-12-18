@@ -23,7 +23,7 @@ El menú **Imágenes** del panel del proyecto muestra Esri World Imagery por def
 
 ## Comparar y editar
 
-En **Ejemplos → Rosario**, arrastrá el divisor de la **Vista dividida** para comparar el borrador con OpenStreetMap. Seleccioná **Primera pasada** para ver qué cambió con la revisión de las imágenes históricas.
+En **Tutorial → Ejemplos → Rosario**, arrastrá el divisor de la **Vista dividida** para comparar el borrador con OpenStreetMap. Seleccioná **Primera pasada** para ver qué cambió con la revisión de las imágenes históricas.
 
 Si aparece **Bordes sugeridos** en el filtro de revisión, seleccioná un techo para comparar el cambio propuesto. Antes de aprobar, podés aplicar el cambio o restaurar el contorno original.
 
@@ -42,7 +42,7 @@ Cada contorno empieza pendiente. Seleccioná un techo, ajustá sus vértices y e
 
 ## Cómo lo desarrollamos
 
-Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Ejemplos** para explorar [los 39 mapas](examples/index.json).
+Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Tutorial → Ejemplos** para explorar 27 mapas de Rosario, Los Hornos, Papa Francisco y Pergamino.
 
 - En **[Los Hornos](examples/los-hornos/)**, trazamos 49 sectores del Ex Club Planeadores y usamos las sombras y la vegetación para revisar los contornos dudosos.
 - En **[Papa Francisco](examples/papa-francisco/)**, el trazado de 2026 produjo 444 contornos. La revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site) sugirió 497 techos. La estimación incluye 17 techos sin un contorno de enero. El visor conserva los trazos originales y permite comparar 470 estructuras posibles y 659 planos de techo de un análisis posterior.
