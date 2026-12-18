@@ -13,11 +13,11 @@ Install and start https://github.com/nlebovits/osm-tandem locally.
 Follow “Open Tandem locally” in SKILL.md and give me the link.
 ```
 
-Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependencies and start a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. The draft opens in the same tab.
+Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependencies and start a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. Follow the activity log and watch outlines appear as the agent saves each tile. The final draft opens in the same tab with every outline pending review.
 
 ## Choose imagery
 
-Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area.
+Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area. With Esri selected, Tandem checks that the visible crop covers the boundary before it starts the agent. A missing capture date, historical image or NDVI layer won’t block tracing.
 
 <!-- Add a screenshot of the imagery picker once the interface settles. -->
 
@@ -45,7 +45,7 @@ Every footprint starts pending. Select a roof, adjust its corners and tags as ne
 We refined the instructions through visual comparisons in Argentina. Open **Examples** to explore [all 39 maps](examples/index.json).
 
 - In **[Los Hornos](examples/los-hornos/)**, we traced 49 sections of Ex Club Planeadores and used shadows and vegetation to check uncertain outlines.
-- In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. We split outlines only where we could see a boundary.
+- In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. That estimate includes 17 roofs without a January trace. The map keeps the original outlines and offers two later comparisons with 470 candidate structures and 659 roof planes.
 - In **[Rosario](examples/rosario/)**, we hid OSM during tracing. The [comparison across 12 areas](https://rosario-footprints.lebovitsnissim.chatgpt.site) covered 500 agent outlines and 389 OSM features. Looking at the imagery, I often preferred the agent’s outline.
 - In **[Pergamino](examples/pergamino/)**, comparing satellite and drone imagery across nine blocks revealed systematic shifts. We added alignment checks and repeated the exercise on [12 more blocks across Argentina](examples/argentina/).
 

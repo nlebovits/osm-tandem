@@ -42,7 +42,7 @@ export function sizeLabel(g){
   return Math.round(m).toLocaleString(locale())+' m²';
 }
 export function catalogURL(g){
-  return 'https://api.imagery.hotosm.org/stac/search?bbox='+bounds(g).join(',')+'&limit=50';
+  return 'https://api.imagery.hotosm.org/stac/search?bbox='+bounds(g).join(',')+'&collections=openaerialmap&limit=50';
 }
 export function covered(g){
   const [[x,y],[a,b],[c,d]]=sample.corners.map(xy);
@@ -99,6 +99,9 @@ async function asset(url){
 }
 export async function makeTask(boundary,notes,includeSample,{imagery,file,viewImage,evidence=[]}={}){
   checkArea(boundary);
+  if(imagery?.kind==='editor'||(imagery?.kind==='view'&&(!viewImage?.size||imagery.file!=='view.png'))){
+    throw Error(t('No image attached. Fit the boundary, wait for the imagery to load and retry, or choose another image.'));
+  }
   const paths=['LICENSE','SKILL.md','SKILL.es.md','scripts/language.py','pyproject.toml','uv.lock','scripts/discover.py','scripts/registration.py','scripts/edges.py','scripts/tandem.py','scripts/aerial.py','scripts/disagreement.py','scripts/review.py'];
   const files=await Promise.all(paths.map(async path=>[path,await asset('../'+path)]));
   const request={

@@ -107,8 +107,22 @@ async function openTiff(input){
   return {bbox,windowImage};
 }
 
+// Search results can include elevation rasters and other non-photographic products.
+const terrain = /(?:^|[\s_./-])(?:dem|dtm|dsm|elevation|terrain|hillshade|mdt|mde|mds|elevaci[oó]n)(?=$|[\s_./-])/i;
+function photoAsset(item){
+  return Object.values(item.assets||{}).filter(a=>a?.href &&
+    (/\.tiff?(?:[?#]|$)/i.test(a.href)||a.type?.includes('image/tiff')) &&
+    !terrain.test([a.title,a.href,...(a.roles||[])].join(' ')) &&
+    !a.roles?.some(role=>['thumbnail','overview','mask'].includes(role)));
+}
+export function isAerialPhoto(item){
+  const p=item?.properties;
+  if(!p||!item.id||(item.collection&&item.collection!=='openaerialmap'))return false;
+  if(terrain.test([item.id,p.title,p['oam:product_type']].join(' ')))return false;
+  return photoAsset(item).length>0;
+}
 function asset(item,url){
-  const candidates=Object.values(item.assets||{}).filter(a=>/\.tiff?(\?|$)/i.test(a.href)||a.type?.includes('image/tiff'));
+  const candidates=item.collection==='openaerialmap'?photoAsset(item):Object.values(item.assets||{}).filter(a=>/\.tiff?(\?|$)/i.test(a.href)||a.type?.includes('image/tiff'));
   const tif=candidates.find(a=>a.roles?.includes('data'))||candidates[0];
   if(!tif)throw Error(t('This item has no GeoTIFF asset.'));
   return {id:item.id,item:url,href:web(tif.href,url),date:item.properties?.datetime||item.properties?.start_datetime||null,bbox:item.bbox||item.extent?.spatial?.bbox[0]};

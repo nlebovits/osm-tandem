@@ -301,13 +301,92 @@ def prepare(args):
     )
 
 
+def tile_results(path, meta, t, region, back):
+    """Apply identical geometry and ownership checks to preview and final tiles."""
+    features, geoms = [], []
+    px, scale = meta["pixels"], meta["metresPerPixel"]
+    rows = json.loads(read(path))
+    if not isinstance(rows, list):
+        raise TypeError(
+            tr(
+                f"{path} must be a JSON array",
+                f"{path} debe contener un arreglo JSON",
+            )
+        )
+    ids = set()
+    for row in rows:
+        if not isinstance(row.get("id"), (str, int)) or not str(row["id"]).strip():
+            raise ValueError(
+                tr(f"Missing roof ID in {path}", f"Falta un ID de techo en {path}")
+            )
+        key = t["id"] + "-" + str(row["id"])
+        if key in ids:
+            raise ValueError(tr(f"Duplicate ID {key}", f"ID duplicado {key}"))
+        ids.add(key)
+        xy = row["xy"]
+        if len(xy) < 3 or not all(0 <= x <= px and 0 <= y <= px for x, y in xy):
+            raise ValueError(
+                tr(f"Out of frame {key}", f"Contorno fuera de la imagen {key}")
+            )
+        g = Polygon([(t["left"] + x * scale, t["top"] - y * scale) for x, y in xy])
+        if len(set(map(tuple, xy))) < len(xy) - int(xy[0] == xy[-1]):
+            raise ValueError(
+                tr(f"Repeated vertex in {key}", f"Vértice repetido en {key}")
+            )
+        if not g.is_valid or g.is_empty or not g.area:
+            raise ValueError(tr(f"Invalid outline {key}", f"Contorno inválido {key}"))
+        x, y = g.centroid.coords[0]
+        col = math.floor((x - meta["left"]) / meta["cell"] + 1e-10)
+        r = math.floor((meta["top"] - y) / meta["cell"] + 1e-10)
+        if (r, col) != (t["row"], t["col"]) or not region.covers(g.centroid):
+            continue
+        flags = []
+        if any(min(u, v, px - u, px - v) <= 1 for u, v in xy):
+            flags.append("Touches image edge")
+        if t["missing_fraction"]:
+            flags.append("Partial tile coverage")
+        if not isinstance(row.get("uncertain"), bool):
+            raise TypeError(
+                tr(
+                    f"Set uncertain true or false on {key}",
+                    f"Usá true o false en uncertain para {key}",
+                )
+            )
+        if row["uncertain"] and not row.get("note"):
+            raise ValueError(
+                tr(
+                    f"Explain uncertainty on {key}",
+                    f"Explicá la incertidumbre del contorno {key}",
+                )
+            )
+        props = {
+            "status": "pending",
+            "uncertain": row["uncertain"],
+            "note": row.get("note", ""),
+            "flags": flags,
+            "tags": {"building": "yes"},
+            "source": meta["source"],
+            "date": meta["date"],
+            "tile": t["id"],
+        }
+        features.append(
+            {
+                "type": "Feature",
+                "id": key,
+                "geometry": mapping(transform(g, back, interleaved=False)),
+                "properties": props,
+            }
+        )
+        geoms.append(g)
+    return features, geoms
+
+
 def assemble(args):
     job = args.job
     meta = json.loads(read(job / "job.json"))
     crs = meta["crs"]
     back = project(crs, 4326)
     region = transform(shape(meta["boundary"]), project(4326, crs), interleaved=False)
-    px, scale = meta["pixels"], meta["metresPerPixel"]
     features, geoms = [], []
     missing = []
     for t in meta["tiles"]:
@@ -315,81 +394,9 @@ def assemble(args):
         if not path.is_file():
             missing.append(t["id"])
             continue
-        rows = json.loads(read(path))
-        if not isinstance(rows, list):
-            raise TypeError(
-                tr(
-                    f"{path} must be a JSON array",
-                    f"{path} debe contener un arreglo JSON",
-                )
-            )
-        ids = set()
-        for row in rows:
-            if not isinstance(row.get("id"), (str, int)) or not str(row["id"]).strip():
-                raise ValueError(
-                    tr(f"Missing roof ID in {path}", f"Falta un ID de techo en {path}")
-                )
-            key = t["id"] + "-" + str(row["id"])
-            if key in ids:
-                raise ValueError(tr(f"Duplicate ID {key}", f"ID duplicado {key}"))
-            ids.add(key)
-            xy = row["xy"]
-            if len(xy) < 3 or not all(0 <= x <= px and 0 <= y <= px for x, y in xy):
-                raise ValueError(
-                    tr(f"Out of frame {key}", f"Contorno fuera de la imagen {key}")
-                )
-            g = Polygon([(t["left"] + x * scale, t["top"] - y * scale) for x, y in xy])
-            if len(set(map(tuple, xy))) < len(xy) - int(xy[0] == xy[-1]):
-                raise ValueError(
-                    tr(f"Repeated vertex in {key}", f"Vértice repetido en {key}")
-                )
-            if not g.is_valid or g.is_empty or not g.area:
-                raise ValueError(
-                    tr(f"Invalid outline {key}", f"Contorno inválido {key}")
-                )
-            x, y = g.centroid.coords[0]
-            col = math.floor((x - meta["left"]) / meta["cell"] + 1e-10)
-            r = math.floor((meta["top"] - y) / meta["cell"] + 1e-10)
-            if (r, col) != (t["row"], t["col"]) or not region.covers(g.centroid):
-                continue
-            flags = []
-            if any(min(u, v, px - u, px - v) <= 1 for u, v in xy):
-                flags.append("Touches image edge")
-            if t["missing_fraction"]:
-                flags.append("Partial tile coverage")
-            if not isinstance(row.get("uncertain"), bool):
-                raise TypeError(
-                    tr(
-                        f"Set uncertain true or false on {key}",
-                        f"Usá true o false en uncertain para {key}",
-                    )
-                )
-            if row["uncertain"] and not row.get("note"):
-                raise ValueError(
-                    tr(
-                        f"Explain uncertainty on {key}",
-                        f"Explicá la incertidumbre del contorno {key}",
-                    )
-                )
-            props = {
-                "status": "pending",
-                "uncertain": row["uncertain"],
-                "note": row.get("note", ""),
-                "flags": flags,
-                "tags": {"building": "yes"},
-                "source": meta["source"],
-                "date": meta["date"],
-                "tile": t["id"],
-            }
-            features.append(
-                {
-                    "type": "Feature",
-                    "id": key,
-                    "geometry": mapping(transform(g, back, interleaved=False)),
-                    "properties": props,
-                }
-            )
-            geoms.append(g)
+        batch, shapes = tile_results(path, meta, t, region, back)
+        features.extend(batch)
+        geoms.extend(shapes)
     if missing:
         raise ValueError(
             tr("Missing tile results: ", "Faltan resultados para estas teselas: ")
@@ -567,6 +574,11 @@ def sample(args):
     """Locate a view or the sample from its three georeferenced corners."""
     request = json.loads(read(Path("request.json")))
     meta = request.get("sample") or request.get("imagery", {})
+    write_crop(meta, Path.cwd(), args.out)
+
+
+def write_crop(meta, directory, out):
+    """Georeference a browser-supplied crop without reading outside the job."""
     if meta.get("file") not in ("sample.webp", "view.png"):
         raise ValueError(
             tr(
@@ -574,9 +586,15 @@ def sample(args):
                 "Falta el recorte de mapa. Usá un GeoTIFF RGB disponible.",
             )
         )
-    if args.out.exists():
-        raise FileExistsError(args.out)
-    with Image.open(meta["file"]) as image:
+    if out.exists():
+        raise FileExistsError(out)
+    with Image.open(directory / meta["file"], formats=("PNG", "WEBP")) as image:
+        if max(image.size) > 4096 or min(image.size) < 2:
+            raise ValueError("Invalid crop dimensions.")
+        if "A" in image.getbands() and image.getchannel("A").getextrema()[0] == 0:
+            raise ValueError("The crop has uncovered pixels.")
+        if all(low == high for low, high in image.getextrema()):
+            raise ValueError("The crop is blank.")
         rgb = np.asarray(image.convert("RGB"))
     height, width = rgb.shape[:2]
     mercator = project(4326, 3857)
@@ -589,9 +607,9 @@ def sample(args):
         (r[1] - p[1]) / height,
         p[1],
     )
-    args.out.parent.mkdir(parents=True, exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(
-        args.out,
+        out,
         "w",
         driver="GTiff",
         width=width,

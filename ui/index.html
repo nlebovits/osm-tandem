@@ -26,7 +26,7 @@
     <div class="kicker" id="eyebrow"></div>
   </div>
   <ol id="steps" class="surface" aria-label="Mapping steps">
-    <li>Area</li><li>Agent</li><li>Review</li>
+    <li>Area</li><li>Agent</li><li>Handoff</li>
   </ol>
   <nav id="mode" class="surface" aria-label="Map comparison">
     <button data-view="swipe" title="Drag the divider to compare the two sets of outlines">Swipe</button>
@@ -59,7 +59,7 @@
       <h2>Map an area</h2>
       <p id="areaIntro">Find a neighborhood, then draw or import a boundary for your agent.</p>
       <form id="search" role="search">
-        <input id="place" aria-label="Place or coordinates" placeholder="Search places or paste coordinates" required autocomplete="off" maxlength="220">
+        <input id="place" aria-label="Place or coordinates" placeholder="Place or coordinates" required autocomplete="off" maxlength="220">
         <button id="find" aria-label="Find place" title="Search by name, latitude and longitude, or map link"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4 4"/></svg></button>
       </form>
       <div id="results" role="status"></div>
@@ -69,6 +69,17 @@
       </div>
       <button id="draw" class="primary wide">Draw boundary</button>
       <button id="importArea" class="secondary wide">Import boundary · GeoJSON</button>
+    </section>
+    <section id="live" hidden>
+      <div class="between">
+        <h2><span>Draft outlines</span> <span id="outlineCount">0</span></h2>
+        <span id="clock"></span>
+      </div>
+      <div class="fine" id="tileCount"></div>
+      <ol id="activity" aria-live="polite" aria-label="Run activity"></ol>
+      <div id="lastUpdate" class="fine"></div>
+      <p class="fine">Outlines appear as the agent saves them. Review starts when the run finishes.</p>
+      <button id="stopRun" class="secondary wide">Cancel run</button>
     </section>
     <section id="prepare" hidden>
       <h2>Map buildings</h2>
@@ -142,6 +153,7 @@
       <p id="refSource" class="origin"></p>
       <p id="draftSource" class="origin"></p>
       <p id="description"></p>
+      <button id="sources" hidden>Imagery and evidence</button>
       <div class="between helper">
         <button id="flagged"></button>
         <button id="help">Help</button>
@@ -162,6 +174,7 @@
     <section id="inspection" hidden>
       <div class="between"><h2 id="roofID"></h2><span id="areaValue"></span></div>
       <p id="evidence"></p>
+      <p id="measurements" hidden></p>
       <button id="applyEdges" class="wide" hidden>Use suggested edges</button>
       <div id="decide"><button id="reject">Reject</button><button id="accept" class="primary">Approve</button></div>
       <div class="between"><small id="status"></small><button id="hold" title="Keep this roof pending and go back to the map">Return to queue</button></div>
@@ -204,6 +217,7 @@
   <button id="flights">Find aerial imagery</button>
   <a id="editorLink" href="https://www.openstreetmap.org" target="_blank" rel="noopener">Inspect this location in iD</a>
 </div>
+<div id="mapBottom">
 <div id="lower">
   <div id="message" class="surface" role="status" aria-live="polite"></div>
   <div id="legend" class="surface">
@@ -218,6 +232,7 @@
   <div><span id="credit"></span><span id="imageryCredit" hidden></span><span id="osmCredit" hidden> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></span></div>
   <span id="coords"></span>
 </footer>
+</div>
 <dialog id="dialog" aria-labelledby="modalTitle">
   <div class="between"><h2 id="modalTitle"></h2><button aria-label="Close dialog" id="close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M5 15 15 5"/></svg></button></div>
   <div id="body"></div>

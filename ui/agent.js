@@ -6,10 +6,11 @@ const models={},efforts={};
 const launchPrompt='Start OSM Tandem on my computer from https://github.com/nlebovits/osm-tandem. Follow “Open Tandem locally” in SKILL.md, keep the server running and give me the local link. I’ll choose the area in my browser.';
 let local,selected;
 
-async function request(path,options){
+async function request(path,options,update){
   const response=await fetch('../api/'+path,{
     mode:'same-origin',credentials:'omit',cache:'no-store',redirect:'error',...options
   });
+  if(update)return readRun(response,update);
   const result=await response.json().catch(()=>null);
   if(!response.ok||!result)throw Error(result?.error?serverError(result.error):t('Open the link printed by the Tandem server.'));
   return result;
@@ -38,15 +39,16 @@ export function renderAgentLabels(){
     :t('Run Tandem locally to map with an agent. Here you can review drafts or prepare a task ZIP.');
 }
 
-export function runTask(bytes,agent,model,effort,signal){
+export function runTask(bytes,agent,model,effort,signal,update){
   if(!local?.agents.includes(agent))throw Error(t('Choose an installed agent.'));
   const headers={'Content-Type':'application/zip','X-Tandem-Agent':agent,'X-Tandem-Run':local.token};
   if(model)headers['X-Tandem-Model']=model;
   if(effort)headers['X-Tandem-Effort']=effort;
-  return request('run',{method:'POST',headers,body:bytes,signal});
+  headers.Accept='application/x-ndjson';
+  return request('run',{method:'POST',headers,body:bytes,signal},update);
 }
 
-export function agentDialog({run,modal,el,photo,raster,esri,task,receive}){
+export function agentDialog({run,modal,el,photo,raster,esri,task,start}){
   modal(local?(run?t('Run agent'):t('Agent settings')):t('Run Tandem locally'));
   const dialog=$('dialog');
   const box=el('div','');
@@ -110,7 +112,7 @@ export function agentDialog({run,modal,el,photo,raster,esri,task,receive}){
     effort.onchange=()=>{efforts[agent.value]=effort.value};
     note(t('Most experiments used frontier agents, usually Astra 6.3 at extra-high effort. Try other settings on a familiar block. Results vary by model, effort and imagery.'));
     if(run){
-      const what=raster?.file?t('the entire selected GeoTIFF'):photo?t('the sample photo'):raster?t('selected imagery links'):esri?t('the visible Esri image (if loaded)'):t('a request to find imagery');
+      const what=raster?.file?t('the entire selected GeoTIFF'):photo?t('the sample photo'):raster?t('selected imagery links'):esri?t('a georeferenced crop of the visible Esri image'):t('a request to find imagery');
       note(t('Your agent receives the boundary, notes, attachments and {imagery}. It will use historical imagery and NDVI when available. This run may use account credits.',{imagery:what}));
       const error=note('','error');
       action(t('Start mapping'),async()=>{
@@ -119,21 +121,127 @@ export function agentDialog({run,modal,el,photo,raster,esri,task,receive}){
           error.textContent=t('Enter a model ID supported by this agent.');return;
         }
         box.replaceChildren();
-        const status=note(t('Preparing your task…'));
+        note(esri?t('Checking imagery coverage before starting the agent…'):t('Preparing your task…'));
         el('progress','',box);
         action(t('Cancel run'),()=>dialog.close(),'secondary');
         try{
           const bytes=await task();
           if(!active())return;
-          status.textContent=t('{agent} is mapping the area. Keep this tab open.',{agent:labels[id]});
-          const result=await runTask(bytes,id,name,level,session.signal);
-          if(active())receive(result);
+          dialog.close();
+          start({bytes,id,name,level});
         }catch(e){
           if(!active())return;
-          box.replaceChildren();note(e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message,'error');action(t('Back to settings'),configure);
+          box.replaceChildren();note(e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message,'error');action(t('Back to settings'),configure);action(t('Return to map'),()=>dialog.close(),'secondary');
         }
       });
     }else action(t('Done'),()=>dialog.close());
   }
   configure();
+}
+
+// The server sends only public milestones and validated tile geometries.
+export async function readRun(response,update){
+  if(!response.ok||!response.headers.get('content-type')?.includes('application/x-ndjson')){
+    const value=await response.json().catch(()=>null);
+    if(!response.ok||!value)throw Error(serverError(value?.error||'Check that Tandem is still running on this computer.'));
+    return value;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let buffer='';
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');
+      buffer=lines.pop();
+      for(const line of lines){
+        if(!line)continue;
+        const event=JSON.parse(line);
+        if(event.type==='result')return event.draft;
+        if(event.type==='error')throw Error(serverError(event.error));
+        update(event);
+      }
+    }
+    throw Error(t('The connection ended before the draft arrived. Check the server terminal.'));
+  }finally{await reader.cancel().catch(()=>{})}
+}
+
+const stages={
+  crop:'Map crop georeferenced',ready:'Task files checked',started:'Agent started',
+  wayback:'Looking for earlier captures',ndvi:'Checking Sentinel-2 vegetation data',
+  search:'Checking imagery and dates',align:'Aligning imagery',trace:'Tracing roofs',
+  history:'Checking earlier captures',review:'Reviewing outlines',assemble:'Assembling the draft'
+};
+const duration=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
+
+export async function watchRun({bytes,id,name,level},map){
+  const controller=new AbortController(),start=Date.now(),tiles=new Map();
+  let last=start,total=0;
+  const locked=['examples','newTask','open','language','layers','setup','save','export'];
+  for(const key of locked)$(key).inert=true;
+  $('live').hidden=false;
+  $('learn').hidden=$('prepare').hidden=true;
+  $('phase').textContent=labels[id]+' · '+t('Live');
+  $('clock').textContent='0:00';
+  $('activity').replaceChildren();
+  $('tileCount').textContent='';
+  $('outlineCount').textContent='0';
+  $('lastUpdate').textContent=t('Connecting to the local server…');
+  $('project').scrollTop=0;
+  $('stopRun').onclick=()=>{controller.abort();$('stopRun').disabled=true};
+  function record(label){
+    const row=document.createElement('li'),time=document.createElement('span');
+    time.textContent=duration(Date.now()-start);
+    row.append(time,label);
+    $('activity').prepend(row);
+    if($('activity').children.length>80)$('activity').lastChild.remove();
+  }
+  function tick(){
+    const now=Date.now();
+    $('clock').textContent=duration(now-start);
+    $('lastUpdate').textContent=now-last>=45000
+      ?t('No new milestones for {time}. Check the server terminal for details.',{time:duration(now-last)})
+      :t('Last activity {time} ago',{time:duration(now-last)});
+  }
+  function update(event){
+    if(event.type==='heartbeat')return;
+    if(event.type==='phase'&&Object.hasOwn(stages,event.phase))record(t(stages[event.phase]));
+    if(event.type==='grid'){
+      tiles.clear();total=event.total;
+      record(t('Tiles {total} · Earlier dates {history} · NDVI {ndvi}',{...event,ndvi:event.ndvi?t('included'):t('unavailable')}));
+    }
+    if(event.type==='tile'){
+      tiles.set(event.tile,event);
+      record(t(event.pass==='first'?'{tile} · Saved {n}':'{tile} · Revised {n}',{tile:event.tile,n:event.rings.length}));
+    }
+    if(event.type==='grid'||event.type==='tile'){
+      map.preview=Array.from(tiles.values()).flatMap(tile=>tile.rings.map(ring=>({
+        geometry:{type:'Polygon',coordinates:[ring]},properties:{uncertain:true}
+      })));
+      $('outlineCount').textContent=String(map.preview.length);
+      $('tileCount').textContent=t('Tiles with results · {count} / {total}',{count:tiles.size,total});
+      map.draw();
+    }
+    last=Date.now();tick();
+  }
+  const timer=setInterval(tick,1000);
+  try{
+    const result=await runTask(bytes,id,name,level,controller.signal,update);
+    controller.signal.throwIfAborted();
+    if(!result.blocked){
+      const evidence=result.evidence??={};
+      evidence.activity=Array.from($('activity').children,row=>row.firstChild.textContent+' · '+row.lastChild.textContent).reverse();
+    }
+    return result;
+  }finally{
+    controller.abort();clearInterval(timer);
+    $('stopRun').onclick=null;$('stopRun').disabled=false;
+    for(const key of locked)$(key).inert=false;
+    $('live').hidden=true;
+    $('learn').hidden=$('prepare').hidden=false;
+    $('phase').textContent=t('Agent task');
+    map.preview=null;
+    map.draw();
+  }
 }

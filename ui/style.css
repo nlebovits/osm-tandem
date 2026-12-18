@@ -286,7 +286,7 @@ body:has(#layerPanel:popover-open) #layers { color: var(--amber) }
 #done::-webkit-progress-bar { background: transparent }
 #done::-webkit-progress-value { background: var(--mint); border-radius: 2px; transition: width .18s ease-out }
 #done::-moz-progress-bar { background: var(--mint) }
-#queue .row { gap: 6px }
+#queue .row { gap: 5px; container-type: inline-size }
 #filter { flex: 1; font-size: .875rem; padding: 7px 25px 7px 10px }
 #prev,#next { height: 35px }
 #prev { width: 30px }
@@ -603,7 +603,8 @@ header a { pointer-events: auto }
 summary { color: #f5f4ed; cursor: pointer }
 #resetArea { padding-block: 5px; font-size: .86rem; color: var(--dim) }
 #run { margin-top: 14px }
-#layerPanel { width: 221px; max-height: 82dvh; overflow-y: auto }
+#layerPanel { width: min(282px,calc(100vw - 85px)); max-height: 82dvh; overflow-y: auto }
+#layerPanel :is(button,a,label) { white-space: normal; overflow-wrap: anywhere; min-width: 0 }
 #layerPanel label { gap: 9px; margin: 9px 0 }
 #layerPanel .line { margin-block: 10px }
 #results { max-height: min(27vh,245px); overflow: auto }
@@ -641,7 +642,7 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
   .editing #done, .editing .count span { display: none }
   .editing #progress { white-space: nowrap; font-size: .81rem }
   .editing #queue .row { min-width: 0 }
-  .editing #filter { max-width: 112px }
+  .editing #queue .row { flex: 1 }
   #project #search { margin: 9px 0 }
   .sourcePicker { margin: 12px 0; padding-block: 8px }
   .alternatives { gap: 8px 13px }
@@ -665,6 +666,15 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 #project p { overflow-wrap: anywhere }
 #agentNote { font-size: .84rem }
 #next { min-width: 72px }
+#queue .row { width: 100% }
+#filter { padding-left: 8px; padding-right: 22px; background-position: right 5px center }
+@container (max-width: 271px) {
+  #queue #next, #queue #prev { flex: 0 0 32px; min-width: 0; padding: 0; font-size: 0; gap: 0 }
+}
+@container (max-width: 207px) {
+  #queue #next, #queue #prev { flex-basis: 26px }
+  #queue #filter { padding-left: 5px; font-size: .81rem }
+}
 #prepare .fine { margin-bottom: 8px }
 #body input[type=password] { font-family: inherit }
 #project:not(:has(#prepare[hidden])) { scrollbar-width: thin }
@@ -686,6 +696,10 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
 /* Let the comparison bar claim its space when longer labels need it. */
 header .actions, #mode { flex-shrink: 0 }
 #eyebrow { overflow: hidden; text-overflow: ellipsis }
+#eyebrow:has(time) { display: flex; align-items: baseline; gap: .55em; letter-spacing: .08em }
+#eyebrow span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#eyebrow time { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums }
+#eyebrow time::before { content: "/"; margin-right: .55em; opacity: .7 }
 @media (min-width: 951px) and (max-width: 1560px) {
   header { gap: 12px }
   #mode { position: static; transform: none }
@@ -718,4 +732,59 @@ header .actions, #mode { flex-shrink: 0 }
   .brand h1 img { width: 82px }
   .brand .row { gap: 4px }
   .actions { gap: 1px }
+}
+
+/* Preserve a full date even when the location needs to shrink. */
+@media (max-width: 1160px) {
+  #eyebrow:has(time) { letter-spacing: .04em; font-size: .72rem }
+}
+@media (max-width: 620px) {
+  #eyebrow:has(time) { position: absolute; width: 100%; left: 0; top: 31px }
+  #eyebrow span { flex: 0 1 auto }
+  .editing #queue .count { flex: none }
+}
+@media (max-height: 620px) {
+  header { top: 6px }
+  #eyebrow:has(time) { top: 27px; margin-top: 2px; font-size: .68rem }
+  #mode { z-index: 1 }
+}
+@media (max-width: 750px) and (max-height: 620px) {
+  #mode { top: 57px }
+}
+/* Normal flow keeps the legend above any number of wrapped credit lines. */
+#mapBottom {
+  position: fixed; inset: auto 0 max(12px,env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; pointer-events: none;
+}
+#lower,#scale { position: relative; bottom: auto; grid-area: 1 / 1; align-self: end; justify-self: start }
+#scale { width: auto }
+#sourceStatus { pointer-events: none }
+footer { position: static; grid-area: 2 / 1; margin-inline: var(--edge) }
+@media (max-width: 640px) {
+  .planning:not(.drawing) #lower { position: fixed }
+}
+footer > div { min-width: 0; overflow-wrap: anywhere }
+#sources { color: #ffda96; font-size: .84rem; padding: 6px 0 0; white-space: normal; text-align: left }
+#measurements { color: var(--dim); font-size: .83rem; line-height: 1.4; white-space: pre-line; margin: -4px 0 10px; overflow-wrap: anywhere }
+
+/* Keep the live map interactive while the local agent saves each tile. */
+#live { font-variant-numeric: tabular-nums }
+#live h2 { font-size: 1.14rem; letter-spacing: -.025em }
+#outlineCount { color: var(--mint); font-weight: 580 }
+#clock, #activity span { color: var(--dim); font-size: .79rem }
+#activity {
+  margin: 15px 0 9px; padding: 6px 0; border-block: 1px solid var(--line);
+  overflow-y: auto; max-height: min(27dvh,230px); scrollbar-width: thin;
+}
+#activity li {
+  display: grid; grid-template-columns: 39px 1fr; align-items: baseline;
+  padding: 6px 0; font-size: .82rem; line-height: 1.45; color: var(--dim);
+}
+#activity li:first-child { color: var(--paper); font-weight: 540 }
+#activity li:first-child span { color: var(--mint) }
+#project #live .fine { font-size: .79rem; line-height: 1.4; color: var(--dim) }
+#live #stopRun { margin: 6px 0 0 }
+@media (max-width: 650px) {
+  #activity { max-height: 14dvh; margin-block: 7px }
+  #project #live p { margin: 8px 0 }
 }

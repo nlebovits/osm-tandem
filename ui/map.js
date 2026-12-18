@@ -40,6 +40,9 @@ export function areaM2(g) {
   return Math.abs(a/2)*Math.cos(g.coordinates[0][0][1]*DEG)**2;
 }
 
+// Accept only a numeric release, including when a saved project adds a provider name.
+export const releaseFor = source => /^Esri Wayback (\d+)(?:\s|$)/.exec(source)?.[1];
+
 export class ReviewMap {
   constructor(actions) {
     this.actions=actions;
@@ -70,8 +73,9 @@ export class ReviewMap {
     this.mode=data.references.length?'swipe':'draft';
     this.layer=0;
     this.setBase('local');
-    this.autoSource=!!(data.photo&&['pergamino','argentina','rosario'].includes(data.study));
-    this.aerialRef=this.autoSource&&data.study!=='rosario';
+    this.autoSource=!!(data.study && (releaseFor(data.source) ||
+      (data.photo && ['pergamino','argentina','rosario'].includes(data.study))));
+    this.aerialRef=this.autoSource&&!!data.photo;
     this.raster=null;
     if(data.photo){
       const image=new Image();
@@ -171,21 +175,14 @@ export class ReviewMap {
     let x=fx,y=fy;
     if(g){
       scale=Math.min(28,scale*.46);
-    }else if(this.data.photo&&this.base==='local'&&!this.actions.planning()&&(!animate||overview)){
-      const [p,q,r]=this.data.photo.corners.map(xy);
-      const halfW=dist(p,q)/2,halfH=dist(p,r)/2;
-      // Preserve aspect ratio. Adjacent frames can supply the western margin.
-      const westContext=this.frameID==='337'||this.frameID==='338';
-      const coverage=westContext ? .69 : this.adjacent.length===2 ? .51 : 1;
-      const fill=Math.max(h/(2*halfH),w*coverage/(2*halfW));
-      scale=Math.max(scale,Math.min(fill*1.03,Math.max(h*.97/(d-b||1),w*.45/(c-a||1))));
-      x=clamp(fx,w-halfW*scale+6,halfW*scale-6);
-      if(halfW*scale<w/2)x=w/2;
-      if(westContext)x=Math.min(.685*w,Math.max(fx,w-halfW*scale+9));
-      if(this.adjacent.length===2)x=fx;
-      y=clamp(fy,h-halfH*scale+3,halfH*scale-3);
-      if(halfH*scale<h/2)y=h/2;
-      if(compact){x=w/2;y=h/2}
+    }else if(this.data.study && !this.actions.planning()){
+      // Fit the survey boundary within the usable map, even on a tall photo.
+      const top=h<=620?(w<=750?102:65):compact?174:101;
+      const bottom=h<=620?46:compact?130:108;
+      const left=compact?18:Math.min(w*.33,334),right=compact?64:92;
+      scale=Math.min(80,(w-left-right)/(c-a||1),Math.max(64,h-top-bottom)/(d-b||1))*.96;
+      x=(w+left-right)/2;
+      y=(h+top-bottom)/2;
     }else{
       scale*=.94;
       if(this.actions.planning()){
@@ -234,32 +231,56 @@ export class ReviewMap {
     this.raster?.pause();
     $('sourceStatus').hidden=true;
   }
-  // Request only the current screen at native zoom, only when explicitly enabled.
-  tileMap(release=null,from=0) {
-    const z=clamp(Math.round(Math.log2(world*this.scale/256)),0,release?18:19);
-    const n=2**z, span=world/n*this.scale;
-    const u=this.w/2-(world/2+this.center[0])*this.scale,v=this.h/2-(world/2+this.center[1])*this.scale;
-    const visible=new Map();
-    if(this.base==='esri')this.screen={u,v,z,span,visible};
-    for(let i=Math.max(0,Math.floor((from-u)/span));i<n && u+i*span<this.w;i++){
-      for(let j=Math.max(0,Math.floor(-v/span));j<n && v+j*span<this.h;j++){
-        const key=[this.base,release||'',z,i,j].join('/');
-        const url=release?'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/'+[release,z,j,i].join('/')
-          :this.base!=='osm'
-          ?'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+[z,j,i].join('/')
-          :'https://tile.openstreetmap.org/'+[z,i,j].join('/')+'.png';
+  // Keep the release and crop the matching quadrant of a parent on a missing tile.
+  // Shared ancestors use one request even when several children fail.
+  paintTile(visible,release,z,i,j,x,y,span){
+    for(let depth=0;depth<=Math.min(z,3);depth++){
+      const factor=2**depth, row=Math.floor(j/factor), col=Math.floor(i/factor), level=z-depth;
+      const key=[this.base,release||'',level,col,row].join('/');
+      const tile=this.cache.get(key);
+      if(!tile||this.base==='esri'){
+        const path=[level,row,col].join('/');
+        const url=release?'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/'+release+'/'+path
+          :this.base==='osm'?'https://tile.openstreetmap.org/'+[level,col,row].join('/')+'.png'
+          :'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+path;
         visible.set(key,url);
-        const tile=this.cache.get(key);
-        if(tile?.naturalWidth)this.ctx.drawImage(tile,u+i*span,v+j*span,span+.5,span+.5);
+        if(!tile)return;
+      }
+      if(tile.naturalWidth){
+        const size=tile.naturalWidth/factor;
+        this.ctx.drawImage(tile,(i%factor)*size,(j%factor)*size,size,size,x,y,span+.5,span+.5);
+        return;
+      }
+      if(!tile.failed)return;
+      if(!release)break;
+    }
+    if(!this.tileError){
+      this.tileError=true;
+      this.actions.message(t('Some map tiles are unavailable. Try a different source under Layers.'));
+    }
+  }
+  tileMap(visible,release,from,to,[dx,dy]=[0,0]){
+    const maxZoom=release?clamp(Number(this.data.maxZoom)||18,0,19):19;
+    const z=clamp(Math.round(Math.log2(world*this.scale/256)),0,maxZoom);
+    const n=2**z, span=world/n*this.scale;
+    const u=this.w/2-(world/2+this.center[0])*this.scale+dx,v=this.h/2-(world/2+this.center[1])*this.scale+dy;
+    if(this.base==='esri')this.screen={u,v,z,span,visible};
+    this.ctx.save();this.ctx.beginPath();this.ctx.rect(from,0,to-from,this.h);this.ctx.clip();
+    for(let i=Math.max(0,Math.floor((from-u)/span));i<n && u+i*span<to;i++){
+      for(let j=Math.max(0,Math.floor(-v/span));j<n && v+j*span<this.h;j++){
+        this.paintTile(visible,release,z,i,j,u+i*span,v+j*span,span);
       }
     }
+    this.ctx.restore();
+  }
+  queueTiles(visible){
     const key=[...visible.keys()].join(' ');
     if(this.viewKey===key)return;
     this.viewKey=key;
     this.targets.clear();
     clearTimeout(this.networkTimer);
     // Wait until the viewport settles. Drop queued tiles as soon as it changes.
-    this.networkTimer=setTimeout(()=>{this.targets=visible;this.pump()},180);
+    if(key)this.networkTimer=setTimeout(()=>{this.targets=new Map(visible);this.pump()},180);
   }
   pump(){
     for(const [key,url] of this.targets){
@@ -271,13 +292,8 @@ export class ReviewMap {
       this.cache.set(key,tile);
       tile.onload=tile.onerror=()=>{
         this.networkBusy--;
-        if(key.startsWith(this.base+'/')){
-          if(tile.naturalWidth)this.requestDraw();
-          else if(!this.tileError){
-            this.tileError=true;
-            this.actions.message(t('Some map tiles are unavailable. Try a different source under Layers.'));
-          }
-        }
+        tile.failed=!tile.naturalWidth;
+        if(key.startsWith(this.base+'/'))this.requestDraw();
         this.pump();
       };
       if(key.startsWith('esri/'))tile.crossOrigin='anonymous';
@@ -296,6 +312,9 @@ export class ReviewMap {
       }
       return [l,t,r,b];
     };
+    // A previous pan or animated fit can leave screen and corners out of sync.
+    this.stop();
+    this.draw();
     let [l,t,r,b]=extent();
     if(l<0||t<0||r>this.w||b>this.h){
       this.fit(null,false,true);
@@ -315,8 +334,25 @@ export class ReviewMap {
     }
     if(!parts.length)return null;
     const corners=[this.at([x0,y0]),this.at([x1,y0]),this.at([x0,y1])];
-    const end=Date.now()+10000;
-    while(parts.some(p=>!this.cache.get(p.key)?.complete)&&Date.now()<end){
+    // Prioritize just the visible tiles needed for this crop. Retry a failed load
+    // once, keeping the normal four-request limit and the same source.
+    const required=new Map(parts.map(({key})=>[key,visible.get(key)]));
+    const retry=()=>{
+      for(const key of required.keys())if(this.cache.get(key)?.failed)this.cache.delete(key);
+      this.viewKey='';
+      clearTimeout(this.networkTimer);
+      this.targets=new Map([...required,...this.targets]);
+      this.pump();
+    };
+    retry();
+    let retried=false;
+    const end=Date.now()+30000;
+    while(Date.now()<end){
+      if(this.base!=='esri'||this.data.boundary!==area)return null;
+      if(!retried&&parts.some(p=>this.cache.get(p.key)?.failed)){
+        retried=true;retry();
+      }
+      if(parts.every(p=>this.cache.get(p.key)?.complete))break;
       await new Promise(resolve=>setTimeout(resolve,100));
     }
     const canvas=document.createElement('canvas');
@@ -329,10 +365,12 @@ export class ReviewMap {
       if(!tile?.naturalWidth)return null;
       ctx.drawImage(tile,x-x0,y-y0,span+.25,span+.25);
     }
-    const viewImage=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!viewImage)return null;
+    let viewImage;
+    try{viewImage=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'))}
+    catch{throw Error(t('This source did not allow the browser to save a crop. Choose a local image or another source.'))}
+    if(!viewImage?.size)return null;
     return {viewImage,imagery:{kind:'view',file:'view.png',corners,zoom:z,
-      title:'Esri World Imagery',credit:'Esri, Vantor, Earthstar Geographics, GIS community',
+      width:canvas.width,height:canvas.height,title:'Esri World Imagery',credit:'Esri, Vantor, Earthstar Geographics, GIS community',
       viewed:new Date().toISOString(),date:null,usage:'Displayed crop. Check capture date, resolution and alignment against other sources.'}};
   }
   requestDraw() {
@@ -345,12 +383,19 @@ export class ReviewMap {
     c.fillStyle='#ffffff1a';
     for(let i=12;i<w;i+=24)for(let j=12;j<h;j+=24)c.fillRect(i,j,1.3,1.3);
     const auto=this.base==='local'&&this.autoSource;
+    const reference=this.data.references[this.layer];
     const aerial=auto&&this.aerialRef;
-    const split=aerial&&this.mode==='swipe';
-    const satellite=auto&&!(aerial&&this.mode==='ref');
+    const earlier=auto&&reference?.kind==='year'?releaseFor(reference.source):null;
+    const split=(aerial||earlier)&&this.mode==='swipe';
+    const onlyRef=(aerial||earlier)&&this.mode==='ref';
+    const satellite=auto&&!onlyRef;
     const remote=satellite||this.base==='esri'||this.base==='osm';
-    const release=satellite?String(this.data.source).match(/^Esri Wayback (\d+)/)?.[1]:null;
-    const showLocal=this.base==='local'&&(!satellite||split);
+    const release=satellite?releaseFor(this.data.source):null;
+    const showLocal=this.base==='local'&&!!this.photo&&(!auto||aerial&&(split||onlyRef));
+    // Keep the editable draft in native coordinates. Shift the earlier image and
+    // its comparison outlines by the same amount, relative to the selected date.
+    const delta=[0,1].map(i=>earlier?((Number(reference.displayOffset?.[i])||0)-
+      (Number(this.data.displayOffset?.[i])||0))*this.scale:0);
     if(this.base==='raster')this.raster?.draw(this);
     if(showLocal&&this.photo?.naturalWidth){
       c.save();
@@ -364,20 +409,22 @@ export class ReviewMap {
       paint(this.photo,this.data.photo.corners);
       c.restore();
     }
-    if(remote){
-      c.save();
-      if(split){c.beginPath();c.rect(cut,0,w-cut,h);c.clip()}
-      this.tileMap(release,split?cut:0);
-      c.restore();
-    }else if(this.viewKey){
-      this.viewKey='';clearTimeout(this.networkTimer);this.targets.clear();
+    const tiles=new Map(), releases=[];
+    if(earlier&&(split||onlyRef)){
+      this.tileMap(tiles,earlier,0,split?cut:w,delta);
+      releases.push(earlier);
     }
+    if(remote){
+      this.tileMap(tiles,release,split?cut:0,w);
+      if(release)releases.push(release);
+    }
+    this.queueTiles(tiles);
     const credit=$('imageryCredit');
-    if(remote&&this.base!=='osm'){
-      const label=(split?' · ':'')+(release?'Esri Wayback '+release:t('Esri World Imagery · current'))+' · Esri, Vantor, Earthstar Geographics, GIS community';
+    if((remote||releases.length)&&this.base!=='osm'){
+      const label=(showLocal?' · ':'')+(releases.length?'Esri Wayback '+releases.join(' / '):t('Esri World Imagery · current'))+' · Esri, Vantor, Earthstar Geographics, GIS community';
       if(credit.textContent!==label)credit.textContent=label;
     }
-    credit.hidden=this.base!=='raster'&&(!remote||this.base==='osm');
+    credit.hidden=this.base!=='raster'&&(!(remote||releases.length)||this.base==='osm');
     $('credit').hidden=!showLocal;
     const visible=$('footprints').checked;
     const showRef=visible&&['swipe','overlay','ref'].includes(this.mode);
@@ -394,11 +441,12 @@ export class ReviewMap {
     $('legend').hidden=this.tool!=='select'||!showRef&&!showDraft||!showRef&&!this.data.draft.features.length;
     const layer=(features,ref,from,to)=>{
       c.save();c.beginPath();c.rect(from,0,to-from,h);c.clip();
+      if(ref&&earlier)c.translate(...delta);
       for(const f of features) {
         const p=f.properties,g=f.geometry;
         // At inspection zoom most polygons are off-screen.
         const first=g.type==='Polygon'?this.point(g.coordinates[0][0]):null;
-        if(g.type==='Polygon'&&(first[0]<from||first[0]>to||first[1]<0||first[1]>h)){
+        if(!(ref&&earlier)&&g.type==='Polygon'&&(first[0]<from||first[0]>to||first[1]<0||first[1]>h)){
           let outside=15;
           for(const pt of g.coordinates[0]){
             const [x,y]=this.point(pt);
@@ -418,6 +466,7 @@ export class ReviewMap {
       }
       c.restore();
     };
+    if(this.preview&&this.actions.planning())layer(this.preview,false,0,w);
     if(showRef)layer(this.data.references[this.layer]?.features||[],true,0,this.mode==='swipe'?cut:w);
     if(showDraft)layer(this.data.draft.features,false,this.mode==='swipe'?cut:0,w);
     if($('frame').checked&&this.data.boundary){

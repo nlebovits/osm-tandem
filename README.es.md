@@ -13,11 +13,11 @@ Instalá e iniciá https://github.com/nlebovits/osm-tandem en mi computadora.
 Seguí «Abrir Tandem en tu computadora» en SKILL.es.md y pasame el enlace.
 ```
 
-El agente usa [uv](https://docs.astral.sh/uv/) para instalar las dependencias con las versiones fijadas e iniciar un servidor local. Abrí el enlace y buscá un barrio. Dibujá un límite o importá un polígono GeoJSON. Elegí **Ejecutar agente** y luego **Empezar a mapear**. El borrador se abre en la misma pestaña.
+El agente usa [uv](https://docs.astral.sh/uv/) para instalar las dependencias con las versiones fijadas e iniciar un servidor local. Abrí el enlace y buscá un barrio. Dibujá un límite o importá un polígono GeoJSON. Elegí **Ejecutar agente** y luego **Empezar a mapear**. Seguí la actividad y los contornos en el mapa a medida que el agente guarda cada tesela. El borrador final se abre en la misma pestaña con todos los contornos pendientes de revisión.
 
 ## Elegir imágenes
 
-Empezá con Esri World Imagery, abrí un GeoTIFF local o pegá la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona.
+Empezá con Esri World Imagery, abrí un GeoTIFF local o pegá la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona. Si elegís Esri, Tandem comprueba que el recorte visible cubra el límite antes de iniciar el agente. Podés trabajar sin fecha de captura, imágenes anteriores o NDVI.
 
 ## Comparar y editar
 
@@ -43,7 +43,7 @@ Cada contorno empieza pendiente. Seleccioná un techo, ajustá sus vértices y e
 Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Ejemplos** para explorar [los 39 mapas](examples/index.json).
 
 - En **[Los Hornos](examples/los-hornos/)**, trazamos 49 sectores del Ex Club Planeadores y usamos las sombras y la vegetación para revisar los contornos dudosos.
-- En **[Papa Francisco](examples/papa-francisco/)**, el trazado de 2026 produjo 444 contornos. La revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site) sugirió 497 techos. Solo dividimos los contornos cuando se veía una separación.
+- En **[Papa Francisco](examples/papa-francisco/)**, el trazado de 2026 produjo 444 contornos. La revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site) sugirió 497 techos. La estimación incluye 17 techos sin un contorno de enero. El visor conserva los trazos originales y permite comparar 470 estructuras posibles y 659 planos de techo de un análisis posterior.
 - En **[Rosario](examples/rosario/)**, ocultamos OSM durante el trazado. La [comparación de 12 zonas](https://rosario-footprints.lebovitsnissim.chatgpt.site) abarcó 500 contornos trazados por el agente y 389 elementos de OSM. Al mirar las imágenes, muchas veces preferí los contornos del agente.
 - En **[Pergamino](examples/pergamino/)**, al comparar imágenes satelitales y de dron en nueve manzanas encontramos desplazamientos sistemáticos. Agregamos controles de alineación y repetimos el ejercicio en [otras 12 manzanas de Argentina](examples/argentina/).
 

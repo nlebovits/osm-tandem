@@ -1,8 +1,8 @@
 import { getLanguage, initializeLanguage, locale, t } from './i18n.js';
-import {connect,philadelphia} from './imagery.js';
-import {agentDialog,detectAgent,renderAgentLabels} from './agent.js';
+import {connect,philadelphia,isAerialPhoto} from './imagery.js';
+import {agentDialog,detectAgent,renderAgentLabels,watchRun} from './agent.js';
 const home={point:[-57.96140737,-34.97559045],name:'Los Hornos, La Plata, Argentina'};
-import { ReviewMap, valid, rings, areaM2, xy } from './map.js';
+import { ReviewMap, releaseFor, valid, rings, areaM2, xy } from './map.js';
 import { sample, prompt, covered, sizeLabel, catalogURL, checkArea, makeTask } from './task.js';
 const $=id=>document.getElementById(id);
 const studies={'rosario':'Rosario','los-hornos':'Los Hornos','papa-francisco':'Papa Francisco','pergamino':'Pergamino','argentina':'Across Argentina'};
@@ -25,7 +25,14 @@ function collapse(folded){
   $('fold').setAttribute('aria-expanded',String(!folded));
   $('scroll').hidden=folded;
 }
+// Unique markers distinguish the saved state from another edit at the same undo depth.
+let revision=Symbol(), savedRevision=revision;
 function dirty(value){
+  if(value)revision=Symbol();
+  else savedRevision=revision;
+  showDirty(revision!==savedRevision);
+}
+function showDirty(value){
   changed=value;
   $('save').classList.toggle('dirty',changed);
 }
@@ -112,7 +119,7 @@ function openData(data,entry=null,plan=false) {
   message('');
   map.tool='select';
   map.load(db,entry);
-  if(!db.study&&!db.photo&&!planning)map.setBase('esri');
+  if(!map.autoSource&&!db.photo&&!planning)map.setBase('esri');
   overviewMode=map.mode;
   layers();
   tool('select');
@@ -134,7 +141,10 @@ function renderProjectLabels(entry=displayedEntry){
   $('title').textContent=(generatedName?t(db.name):db.name)||t('Footprint review');
   let date=db.date;
   if(date && /^\d{4}-\d{2}-\d{2}$/.test(date))date=new Intl.DateTimeFormat(locale()==='es-AR'?'es-AR':'en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date));
-  $('eyebrow').textContent=[place,date].filter(Boolean).join('   /   ');
+  const eyebrow=$('eyebrow');
+  eyebrow.replaceChildren();
+  el('span',place,eyebrow);
+  if(date)el('time',date,eyebrow).dateTime=db.date;
   $('credit').replaceChildren();
   if((entry||planning)&&db.imageryURL?.startsWith('https://')){
     const link=el('a',db.credit.split(' · © OpenStreetMap')[0],$('credit'));link.href=db.imageryURL;link.target='_blank';link.rel='noopener';
@@ -151,6 +161,8 @@ function renderProjectLabels(entry=displayedEntry){
 // Keep the study ID in saved sessions. Imported layers keep their own names.
 function comparison(r,i){
   if(r.kind==='edge-proposals')return {name:t('Suggested edges'),tab:t('Suggested'),origin:t('Small adjustments supported by the target and at least two older images.')};
+  if(r.kind==='structures')return {name:t('Structure candidates'),tab:t('Structures'),origin:t('Later review · structural candidates, including multipart outlines.')};
+  if(r.kind==='planes')return {name:t('Roof planes'),tab:t('Planes'),origin:t('One structure can have several roof planes.')};
   const name=String(r.name||t('Layer {number}',{number:i+1}));
   const number=name.slice(-1);
   if(db.study==='rosario'){
@@ -186,15 +198,19 @@ function displayDescription(data){
   return t(description);
 }
 function sources(active){
-  const draft=db.study?t('AI draft'):t('Draft');
+  const draft=db.study==='papa-francisco'?t('Original traces'):db.study?t('AI draft'):t('Draft');
   const draftTab=active?.photo?t('Satellite'):draft;
   const date=String(db.date||'').slice(0,4);
   const description=map.autoSource&&map.base!=='local'?t('Custom background. Choose Match each tracing source in Layers to restore the original views.')
+    :db.study==='rosario'&&releaseFor(db.source)?(db.references[map.layer]?.kind==='edge-proposals'
+      ?t('Suggested changes on {n} outlines. Use the review filter to inspect them.',{n:db.references[map.layer].changed})
+      :db.references[map.layer]?.name==='OSM snapshot'?t('OSM uses the 2022 IGN photo. The draft uses the January 2024 satellite image.'):t('Both passes used Esri satellite imagery.'))
     :db.study==='rosario'?t('OSM uses the 2022 IGN photo. The AI draft uses a current Esri preview, which may differ from 2024.')
+    :db.study==='papa-francisco'||db.study==='los-hornos'?displayDescription(db)
     :map.autoSource&&active?.photo?t(active.photo==='drone'?'Swipe compares the drone photo with the coarser Esri image. Overlay uses Esri.':'Swipe compares the aerial photo with the coarser Esri image. Overlay uses Esri.')
     :map.autoSource?t('Both passes used Esri satellite imagery.'):displayDescription(db);
 
-  $('refName').textContent=active?short(active.name.split(' · ')[0],18):'';
+  $('refName').textContent=active?(active.tab===t('Imported')?short(active.name,18):active.tab):'';
   $('draftName').textContent=draftTab;
   $('refLabel').dataset.name=active?.tab||'';
   $('draftLabel').dataset.name=map.autoSource&&map.base==='local'&&active?.photo?t('Esri satellite'):draftTab;
@@ -203,7 +219,11 @@ function sources(active){
   $('draftSource').textContent=db.study?t('AI trace · Esri satellite {year}',{year:date}):displaySource(db.source)||t('Editable draft');
   const evidence=db.evidence;
   $('description').textContent=description;
-  if(evidence&&Array.isArray(evidence.history)){
+  $('sources').hidden=!evidence||(!db.study&&!Array.isArray(evidence.activity));
+  if(db.study&&evidence?.weak?.length){
+    $('description').textContent+=' '+t('Weak alignment on {dates}.',{dates:evidence.weak.join(', ')});
+  }
+  if(!db.study&&evidence&&Array.isArray(evidence.history)){
     const dates=evidence.history.join(', ')||t('none reported');
     $('description').textContent=t('History')+' · '+dates+'\nNDVI · '+(evidence.ndviDate||t('none reported'))+'\n'+displayDescription(db);
   }
@@ -214,6 +234,7 @@ function sources(active){
 }
 function selectLayer(i){
   map.layer=i;
+  if(db.references[i]?.kind==='edge-proposals')map.mode='overlay';
   if(map.mode==='draft')map.mode='swipe';
   layers();
 }
@@ -280,14 +301,17 @@ function catalog(){
   const list=el('div','');
   function show(){
     list.replaceChildren();
-    for(const entry of examples.filter(t=>t.group===group.value)){
+    const maps=examples.filter(t=>t.group===group.value);
+    if(group.value==='rosario')maps.sort((a,b)=>Number(a.id)-Number(b.id));
+    for(const entry of maps){
       const b=el('button',entry.name,list);b.className='item';b.onclick=async()=>{await loadExample(entry);if(db&&!planning)offerTour()};
     }
   }
   group.onchange=show;show();
 }
 function checkpoint(change) {
-  undo.push(change);if(undo.length>80)undo.shift();
+  const before=revision;
+  undo.push(()=>{change();revision=before;showDirty(revision!==savedRevision)});if(undo.length>80)undo.shift();
   $('undo').disabled=false;dirty(true);
 }
 function record(f) {
@@ -433,13 +457,35 @@ function renderReviewLabels(){
   const p=current.properties;
   $('roofID').textContent=t('Roof {id}',{id:current.id});
   $('areaValue').textContent=area(current.geometry).toLocaleString(locale(),{minimumFractionDigits:1,maximumFractionDigits:1})+' m²';
-  const note=current.id.startsWith('manual-')&&p.note==='Drawn during review.'?t(p.note):p.note;
+  const note=getLanguage()==='es'&&p.noteEs?p.noteEs:current.id.startsWith('manual-')&&p.note==='Drawn during review.'?t(p.note):p.note;
   const flags=Array.isArray(p.flags)?p.flags.map(flag=>{
     if(typeof flag!=='string')return '';
     if(flag.startsWith('Overlaps '))return t('Overlaps {id}',{id:flag.slice(9)});
     return ['Touches image edge','Partial tile coverage'].includes(flag)?t(flag):flag;
   }):[];
   $('evidence').textContent=[note,...flags].filter(Boolean).join(' · ')||t('Check corners, shared edges and neighboring roofs.');
+  const facts=[];
+  const group=db.reviewGroups?.[p.review_group];
+  if(group){
+    const reason={stable:'Stable',change:'Change over time',unclear:'Unclear',continuous:'Continuous roof',separate:'Separate roofs',false:'False detection',missed:'Missed roof'}[group.evidence];
+    facts.push(t('Group {id} · {original} outlines · {count} estimated roofs',{id:p.review_group,...group}));
+    if(reason)facts.push(t(reason));
+    if(group.unresolved)facts.push(t('Unresolved'));
+  }
+  if(p.structure_ids)facts.push(t('Later review · {structures} · {planes} roof planes',{structures:p.structure_ids.join(', ')||t('Withheld'),planes:p.plane_count}));
+  if(p.structure_review)facts.push(t('Needs structural review'));
+  if(p.action&&db.study==='rosario'){
+    const action={keep:'Kept',add:'Added',flag:'Flagged for review',merge:'Merged',split:'Split',redraw:'Redrawn'}[p.action];
+    if(action)facts.push([t(action),p.decision,p.source_ids].filter(Boolean).join(' · '));
+  }
+  if(p.edgeMoves?.length)facts.push(t('Suggested shifts · {cm} cm',{cm:p.edgeMoves.map(m=>Math.round(Math.abs(m.offset_m)*100)).join(', ')}));
+  if(db.study==='los-hornos'&&p.cell){
+    const num=v=>Number.isFinite(v)?v.toLocaleString(locale(),{maximumFractionDigits:3}):'–';
+    facts.push(t('Section {cell} · NDVI {value}',{cell:p.cell,value:num(p.ndvi)}),
+      t('Shadow contrast {side} · adjusted {adjusted}',{side:num(p.shadow_side),adjusted:num(p.shadow_adj)}));
+  }
+  $('measurements').hidden=!facts.length;
+  $('measurements').textContent=facts.join('\n');
   const move=edgeChange();
   $('applyEdges').hidden=!move;
   if(move)$('applyEdges').textContent=move.restore?t('Restore original edges'):t('Use suggested edges');
@@ -535,8 +581,10 @@ function file(kind){
       catch{throw Error(t('This file does not contain valid JSON.'))}
       if(kind==='ref'){
         checkCollection(data);
+        const previous=map.layer, mode=map.mode;
+        checkpoint(()=>{db.references.pop();map.layer=previous;map.mode=mode;layers()});
         db.references.push({...data,name:f.name});
-        map.layer=db.references.length-1;map.mode='swipe';dirty(true);layers();return;
+        map.layer=db.references.length-1;map.mode='swipe';layers();return;
       }
       if(kind==='boundary'){
         const rows=data.type==='FeatureCollection'?data.features:[data];
@@ -566,7 +614,7 @@ function displayImagery(info){
 }
 function renderImageryLabels(){
   const raster=map.raster?.info;
-  $('activeMap').textContent=({local:db.photo?t('Drone photo'):t('No background'),osm:t('OSM streets'),esri:'Esri World Imagery',raster:raster&&displayImagery(raster)})[map.base];
+  $('activeMap').textContent=({local:map.autoSource?t('Match each tracing source'):db.photo?t('Drone photo'):t('No background'),osm:t('OSM streets'),esri:'Esri World Imagery',raster:raster&&displayImagery(raster)})[map.base];
   if(map.base==='raster')$('imageryCredit').textContent=displayImagery(raster)+(raster.license?' · '+(raster.license==='unspecified'?t(raster.license):raster.license):'');
 }
 function useFile(){
@@ -575,7 +623,7 @@ function useFile(){
 function imageryMenu(){
   modal(t('Choose imagery'));
   const use=name=>{$('dialog').close();setMap(name)};
-  if(db.photo)item(map.autoSource?t('Match each tracing source'):t('Project photo'),()=>use('local'),map.autoSource?t('Switch the background with the outlines.'):db.credit||t('Original image'));
+  if(db.photo||map.autoSource)item(map.autoSource?t('Match each tracing source'):t('Project photo'),()=>use('local'),map.autoSource?t('Switch the background with the outlines.'):db.credit||t('Original image'));
   item('Esri World Imagery',()=>use('esri'),t('Current imagery for selecting an area and reviewing edits.'));
   item(t('OpenStreetMap streets'),()=>use('osm'),t('Street map for orientation.'));
   if(map.raster)item(t('Return to {source}',{source:displayImagery(map.raster.info)}),()=>use('raster'));
@@ -640,11 +688,11 @@ button('chooseBackground',()=>{$('layerPanel').hidePopover();imageryMenu()});
 for(const k of ['attribution','captured','includeFile'])$(k).oninput=()=>dirty(true);
 async function requestSource(area,attach=false){
   if(map.base==='esri'){
-    const view=await map.currentView(area).catch(()=>null);
-    if(view)return view;
-    message(t('Current view unavailable. The agent will check other sources.'));
-    return {imagery:{kind:'editor',title:'Esri World Imagery',usage:'No crop available. Check current Esri and other imagery sources.'}};
+    const view=await map.currentView(area);
+    if(!view?.viewImage?.size)throw Error(t('No image attached. Fit the boundary, wait for the imagery to load and retry, or choose another image.'));
+    return view;
   }
+  if(map.base==='local'&&db.photo===sample&&!withPhoto())throw Error(t('The boundary extends beyond the sample photo. Redraw it or choose another image.'));
   if(map.base!=='raster')return {};
   const layer=map.raster;
   const imagery=await layer.task(area);
@@ -677,7 +725,7 @@ function planStep(n){
   $('project').scrollTop=0;
 }
 function renderPlanLabels(n){
-  $('phase').textContent=[t('New project'),t('Agent task'),t('Review the draft')][n];
+  $('phase').textContent=[t('New project'),t('Agent task'),t('Send to agent')][n];
   if(n===1){
     $('size').textContent='≈ '+sizeLabel(db.boundary);
     const layer=map.base==='raster'?map.raster:null;
@@ -883,7 +931,11 @@ button('buildTask',async()=>{
     download('tandem-task.zip',bytes,'application/zip');
     dirty(false);
     planStep(2);
-  }catch(e){message(e.message)}
+  }catch(e){
+    modal(t('Could not prepare the task'));
+    el('p',e.message);
+    item(t('Choose imagery'),imageryMenu);
+  }
   finally{
     $('buildTask').disabled=$('instructions').readOnly=false;
     $('buildTask').textContent=t('Download agent task');
@@ -917,19 +969,33 @@ function configure(run){
     task:async()=>{
       const evidence=evidenceFiles(), area=db.boundary;
       const source=await requestSource(area,true);
+      if(!planning||db.boundary!==area)throw Error(t('The boundary changed. Start the task again.'));
       return makeTask(area,$('instructions').value,withPhoto(),{...source,evidence});
     },
-    receive:result=>{
-      const draft=normalize(result,'Agent draft');
-      draft.boundary=db.boundary;
-      delete draft.study;
-      for(const f of draft.draft.features)f.properties.status='pending';
-      const raster=map.base==='raster'?map.raster:null;
-      dirty(false);openData(draft);
-      if(raster&&!draft.photo){map.raster=raster;setMap('raster')}
-      collapse(false);dirty(true);if(draft.draft.features.length)message(t('{count} footprints ready for review.',{count:fmt(draft.draft.features.length)}));
+    start:async request=>{
+      try{
+        const result=await watchRun(request,map);
+        receive(result);
+      }catch(e){
+        if(e.name==='AbortError'){message(t('Run cancelled. Your boundary is still open.'));return}
+        modal(t('Mapping stopped'));
+        el('p',e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message);
+        item(t('Back to settings'),()=>{$('dialog').close();configure(true)});
+        item(t('Return to map'),()=>$('dialog').close());
+      }
     }
   });
+}
+function receive(result){
+  if(result.blocked)throw Error(t('No draft was produced. Your boundary is still open.')+' '+result.reason);
+  const draft=normalize(result,'Agent draft');
+  draft.boundary=db.boundary;
+  delete draft.study;
+  for(const f of draft.draft.features)f.properties.status='pending';
+  const raster=map.base==='raster'?map.raster:null;
+  dirty(false);openData(draft);
+  if(raster&&!draft.photo){map.raster=raster;setMap('raster')}
+  collapse(false);dirty(true);if(draft.draft.features.length)message(t('{count} footprints ready for review.',{count:fmt(draft.draft.features.length)}));
 }
 button('run',()=>configure(true));
 button('setup',()=>configure(false));
@@ -947,13 +1013,14 @@ async function flights(){
   if(!db.boundary)return el('p',t('Draw or import a boundary first.'));
   const url=catalogURL(db.boundary);
   el('p',t('Check the first 50 catalog records near this boundary. The query sends the bounding box to HOT. Check the actual coverage, date and item license before use.'));
-  item(t('Search the catalog'),async e=>{
-    e.currentTarget.disabled=true;
-    const dest=el('div',t('Searching…'));
+  const search=item(t('Search the catalog'),async ()=>{
+    search.disabled=true;
+    dest.textContent=t('Searching…');
     try{
       const result=await get(url);dest.replaceChildren();
-      if(!result.features.length)el('p',t('No candidates returned.'),dest);
-      for(const row of result.features){
+      const photos=result.features.filter(isAerialPhoto);
+      if(!photos.length)el('p',t('No aerial photos found in these results.'),dest);
+      for(const row of photos){
         const p=row.properties;
         const href='https://api.imagery.hotosm.org/stac/collections/openaerialmap/items/'+encodeURIComponent(row.id);
         const a=el('button',t('Use {name}',{name:p.title||row.id}),dest);a.className='item';
@@ -961,7 +1028,9 @@ async function flights(){
         el('p',[(p.start_datetime||p.datetime)?.slice(0,10)||t('date unknown'),p.gsd?Math.round(p.gsd*100)+' cm':'',p.license].filter(Boolean).join(' · '),dest);
       }
     }catch(e){dest.textContent=t('The catalog could not be reached. Try the direct query or the local catalog script.')}
+    finally{search.disabled=false}
   });
+  const dest=el('div','');
   const a=el('a',t('Open catalog query'));a.href=url;a.target='_blank';a.rel='noopener';
 }
 button('fold',()=>collapse(!$('scroll').hidden));
@@ -1021,7 +1090,14 @@ for(const b of $('mode').children)b.onclick=()=>{
   map.mode=b.dataset.view;map.draw();
 };
 $('layer').onchange=e=>selectLayer(+e.target.value);
-$('filter').onchange=()=>{resumeAfter=null;progress();next()};
+$('filter').onchange=()=>{
+  resumeAfter=null;
+  if($('filter').value==='edges'){
+    const index=db.references.findIndex(r=>r.kind==='edge-proposals');
+    if(index>=0)selectLayer(index);
+  }
+  progress();next();
+};
 $('frame').onchange=$('footprints').onchange=()=>map.draw();
 $('flag').onchange=e=>{if(!flush())return;record(current);current.properties.uncertain=e.target.checked;current.properties.status='pending';panel()};
 $('notes').onchange=flush;
@@ -1089,6 +1165,31 @@ function offerTour(){
   }catch{} // Storage can be disabled. Review and file downloads still work.
   startTour();
 }
+button('sources',()=>{
+  modal(t('Imagery and evidence'));
+  const e=db.evidence;
+  el('p',[db.date,db.source].filter(Boolean).join(' · '));
+  if(db.photo&&db.credit)el('p',db.credit);
+  if(Array.isArray(e.activity)){
+    const details=el('details','');
+    el('summary',t('Run activity'),details);
+    for(const text of e.activity.slice(-80))el('p',String(text),details);
+  }
+  el('p',t('History')+' · '+(e.history?.join(', ')||t('none reported')));
+  if(e.weak?.length)el('p',t('Weak alignment on {dates}.',{dates:e.weak.join(', ')}));
+  el('p','NDVI · '+(e.ndviDates?.join(', ')||e.ndviDate||t('none reported')));
+  if(db.study==='papa-francisco'){
+    el('p',displayDescription(db));
+    el('p',t('The two years are aligned for display only. Exports keep the original coordinates.'));
+    if(db.references.some(r=>r.kind==='structures'))el('p',t('The 497 estimate includes 17 roofs without a January trace. The later study mapped 470 structural candidates and 659 roof planes. Select either comparison above the counts.'));
+  }
+  if(db.study==='los-hornos')el('p',t('Shadow values measure brightness differences. Adjusted contrast accounts for the opposite side. NDVI uses 10 m pixels.'));
+  if(db.study==='rosario')el('p',t('The review log includes removed outlines. Suggested edges stay pending until you apply a change and approve the outline.'));
+  if(db.reviewGroups||db.decisions)item(t('Download review log'),()=>download('review-log.json',{date:db.date,evidence:e,groups:db.reviewGroups,decisions:db.decisions}));
+  for(const layer of db.references.filter(r=>['structures','planes','edge-proposals'].includes(r.kind))){
+    item(t('Download {layer}',{layer:comparison(layer).name}),()=>download(layer.kind+'.geojson',layer));
+  }
+});
 button('help',()=>{
   modal(t('Mapping with Tandem'));
   item(t('Quick tour'),()=>{$('dialog').close();startTour()},t('Compare outlines, review a roof and save your work.'));
@@ -1108,10 +1209,10 @@ button('help',()=>{
   el('p',t('Edits live in this tab. Save work downloads a JSON session with the photo, outlines, tags, notes and decisions. Reopen it with Open. Export downloads GeoJSON for GIS tools. Tandem never sends edits to OSM.'));
 });
 window.addEventListener('beforeunload',e=>{
-  if(changed||tagsDirty||map.points.length||current&&$('notes').value!==(current.properties.reviewNote||'')){e.preventDefault();e.returnValue=''}
+  if(!$('live').hidden||changed||tagsDirty||map.points.length||current&&$('notes').value!==(current.properties.reviewNote||'')){e.preventDefault();e.returnValue=''}
 });
 window.addEventListener('keydown',e=>{
-  if(tour.open||$('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
+  if(!$('live').hidden||tour.open||$('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
   if(e.key==='Escape'){
     if($('layerPanel').matches(':popover-open'))return;
     if(current)$('overview').click();
