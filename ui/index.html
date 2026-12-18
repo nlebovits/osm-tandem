@@ -223,6 +223,8 @@ SOFTWARE.
       <p id="refSource" class="origin"></p>
       <p id="draftSource" class="origin"></p>
       <p id="description"></p>
+      <button id="differences" class="wide secondary" hidden></button>
+      <button id="restoreChoices" hidden>Restore saved choices</button>
       <button id="reviewOutput" hidden>View agent output</button>
       <button id="sources" hidden>Imagery and evidence</button>
       <div class="between helper">
@@ -230,6 +232,22 @@ SOFTWARE.
         <button id="help">Help</button>
       </div>
 
+    </section>
+    <section id="difference" hidden aria-label="Compare traces">
+      <div class="between">
+        <button id="casePrev" aria-label="Previous case"><svg viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+        <span id="casePosition" aria-live="polite"></span>
+        <button id="caseNext" aria-label="Next case">Next<svg viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
+      </div>
+      <h2 id="caseQuestion"></h2>
+      <p id="caseHint"></p>
+      <div id="caseOptions" role="group" aria-label="Choose a trace">
+        <button data-side="b"></button>
+        <button data-side="a"></button>
+        <button data-side="unsure">Unsure</button>
+      </div>
+      <p class="hint" id="caseStatus" role="status"></p>
+      <button class="wide secondary" id="caseEdit">Edit in draft</button>
     </section>
     <section id="queue" aria-label="Review queue">
       <div class="between count">

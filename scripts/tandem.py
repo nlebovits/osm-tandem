@@ -474,6 +474,25 @@ def compare_pass(features, geoms, reference, forward):
     }
 
 
+def comparison_source(job, meta, region, back, compare):
+    """Use a complete frozen pass. Partial coverage would create false omissions."""
+    first = job / "first.geojson"
+    if compare is not None:
+        label = "First pass" if compare.resolve() == first.resolve() else "Other pass"
+        return json.loads(read(compare)), label
+    if first.is_file():
+        return json.loads(read(first)), "First pass"
+    # Some runs save the individual tiles without assembling the first pass.
+    tiles = [(job / t["id"] / "first.json", t) for t in meta["tiles"]]
+    if not tiles or not all(path.is_file() for path, _ in tiles):
+        return None, None
+    features = []
+    for path, tile in tiles:
+        batch, _ = tile_results(path, meta, tile, region, back)
+        features.extend(batch)
+    return {"type": "FeatureCollection", "features": features}, "First pass"
+
+
 def assemble(args):
     job = args.job
     meta = json.loads(read(job / "job.json"))
@@ -558,16 +577,15 @@ def assemble(args):
                 " Check isolated image shifts before using historical edges.",
                 " Revisá los desplazamientos aislados antes de usar bordes históricos.",
             )
-        if compare:
-            groups, other = compare_pass(
-                features, geoms, json.loads(read(compare)), project(4326, crs)
-            )
-            if compare.resolve() == (job / "first.geojson").resolve():
-                other["name"] = "First pass"
-            # Keep a one-pass session simple when the review changed nothing.
-            if other["features"] and any(
-                g["kind"] != "1:1" or g["iou"] < 1 - 1e-8 for g in groups
-            ):
+        if compare is not None or args.name == "reviewed":
+            source, label = comparison_source(job, meta, region, back, compare)
+        else:
+            source = None
+        if source is not None:
+            groups, other = compare_pass(features, geoms, source, project(4326, crs))
+            other["name"] = label
+            # An entirely empty side can still be a valid comparison.
+            if any(g["kind"] != "1:1" or g["iou"] < 1 - 1e-8 for g in groups):
                 references.append(other)
             extra = sum(g["kind"] == "0:1" for g in groups)
             if extra:
@@ -842,8 +860,8 @@ def main():
         type=Path,
         metavar="GEOJSON",
         help=tr(
-            "Compare a frozen pass covering the same area. Review only.",
-            "Compará una pasada cerrada de la misma zona. Solo para revisión.",
+            "Compare another frozen pass instead of the complete first pass.",
+            "Compará con otra pasada cerrada en lugar de la primera pasada completa.",
         ),
     )
     p.add_argument("job", type=Path)

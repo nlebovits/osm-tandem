@@ -59,12 +59,13 @@ export class ReviewMap {
     this.el.width=this.w*this.dpr; this.el.height=this.h*this.dpr;
     this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
     if(this.data && this.home)this.fit();
+    else if(this.difference && this.w<=950)this.fit(this.difference.geometry);
     else if(this.selection && this.w<=950)this.fit(this.selection.geometry);
     else this.draw();
   }
   load(data,entry) {
     this.stop();
-    this.data=data;
+    this.data=data;this.difference=null;
     this.startPoint=null;this.tileError=false;
     this.photo=null;
     this.selection=null;
@@ -382,7 +383,9 @@ export class ReviewMap {
     c.fillStyle='#111f21';c.fillRect(0,0,w,h);
     c.fillStyle='#ffffff1a';
     for(let i=12;i<w;i+=24)for(let j=12;j<h;j+=24)c.fillRect(i,j,1.3,1.3);
-    const auto=this.base==='local'&&this.autoSource;
+    const review=this.difference;
+    // Compare satellite traces against the same aligned photo when available.
+    const auto=this.base==='local'&&this.autoSource&&!(review&&this.photo);
     const reference=this.data.references[this.layer];
     const aerial=auto&&this.aerialRef;
     const earlier=auto&&reference?.kind==='year'?releaseFor(reference.source):null;
@@ -438,7 +441,8 @@ export class ReviewMap {
     $('draftLabel').hidden=$('uncLabel').hidden=!showDraft;
     $('approvedLabel').hidden=!showDraft||!Number($('approvedLabel').dataset.count);
     $('rejectedLabel').hidden=!showDraft||!Number($('rejectedLabel').dataset.count);
-    $('legend').hidden=this.tool!=='select'||!showRef&&!showDraft||!showRef&&!this.data.draft.features.length;
+    if(review)$('approvedLabel').hidden=$('rejectedLabel').hidden=$('uncLabel').hidden=true;
+    $('legend').hidden=this.tool!=='select'||!showRef&&!showDraft||!showRef&&!review&&!this.data.draft.features.length;
     const layer=(features,ref,from,to)=>{
       c.save();c.beginPath();c.rect(from,0,to-from,h);c.clip();
       if(ref&&earlier)c.translate(...delta);
@@ -456,20 +460,20 @@ export class ReviewMap {
           if(outside)continue;
         }
         const path=this.path(g);
-        const color=ref?'#ffcf75':p.status==='accepted'?'#86c7ff':p.status==='rejected'?'#fd968f':'#68e6bd';
+        const color=ref?'#ffcf75':review?'#68e6bd':p.status==='accepted'?'#86c7ff':p.status==='rejected'?'#fd968f':'#68e6bd';
         const chosen=!ref&&f===this.selection;
-        c.setLineDash(!ref&&p.uncertain?[5,3]:[]);
+        c.setLineDash(!review&&!ref&&p.uncertain?[5,3]:[]);
         c.lineWidth=chosen?5:3.3;c.strokeStyle='#08252499';c.stroke(path);
-        c.strokeStyle=chosen?'white':color;c.lineWidth=chosen?3:1.75;c.stroke(path);
+        c.strokeStyle=chosen?'white':color;c.lineWidth=chosen?3:review?2.5:1.75;c.stroke(path);
         c.fillStyle=color+(chosen?'70':ref?'1c':p.status==='rejected'?'14':'31');
         c.fill(path,'evenodd');
       }
       c.restore();
     };
     if(this.preview&&this.actions.planning())layer(this.preview,false,0,w);
-    if(showRef)layer(this.data.references[this.layer]?.features||[],true,0,this.mode==='swipe'?cut:w);
-    if(showDraft)layer(this.data.draft.features,false,this.mode==='swipe'?cut:0,w);
-    if($('frame').checked&&this.data.boundary){
+    if(showRef)layer(review?.b??this.data.references[this.layer]?.features??[],true,0,this.mode==='swipe'?cut:w);
+    if(showDraft)layer(review?.a??this.data.draft.features,false,this.mode==='swipe'?cut:0,w);
+    if(!review&&$('frame').checked&&this.data.boundary){
       const path=this.path(this.data.boundary);
       c.save();
       if(this.actions.planning()){
@@ -498,7 +502,7 @@ export class ReviewMap {
     $('seam').setAttribute('aria-valuenow',Math.round(this.split*100));
     $('osmCredit').hidden=this.base!=='osm'&&!(this.data.study==='rosario'&&!showLocal);
     for(const b of $('mode').children)b.setAttribute('aria-pressed',String(b.dataset.view===this.mode));
-    $('mode').hidden=!this.data.references.length;
+    $('mode').hidden=!this.data.references.length&&!review;
     const [lon,lat]=this.coords();
     $('coords').textContent=lat.toFixed(5)+'°, '+lon.toFixed(5)+'°';
     const m=Math.cos(lat*DEG)/this.scale;
@@ -580,7 +584,7 @@ export class ReviewMap {
         if(this.points.length>=3&&dist(p,this.point(this.points[0]))<10)return this.actions.finish();
         this.points.push(this.at(p));$('undo').disabled=false;this.draw();return;
       }
-      if(!$('footprints').checked||this.mode==='ref'||this.mode==='swipe'&&p[0]<this.w*this.split)return;
+      if(this.difference||!$('footprints').checked||this.mode==='ref'||this.mode==='swipe'&&p[0]<this.w*this.split)return;
       const f=this.data.draft.features.findLast(f=>this.ctx.isPointInPath(this.path(f.geometry),p[0]*this.dpr,p[1]*this.dpr,'evenodd'));
       this.actions.pick(f);
     };

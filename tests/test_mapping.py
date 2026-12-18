@@ -133,6 +133,43 @@ class MappingTests(unittest.TestCase):
             all(abs(e["offset_m"]) <= 0.45 for e in drafted["properties"]["edgeMoves"])
         )
 
+    def test_default_comparison_from_tiles_preserves_missing_roof(self):
+        tandem.prepare(self.args)
+        roof = {
+            "id": "x",
+            "xy": [[300, 300], [400, 300], [400, 400], [300, 400]],
+            "uncertain": False,
+        }
+        tandem.save(self.tile / "first.json", [roof])
+        tandem.save(self.tile / "reviewed.json", [])
+        tandem.assemble(Namespace(name="reviewed", job=self.job))
+        data = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(data["draft"]["features"], [])
+        self.assertEqual(data["evidence"]["outlineGroups"][0]["kind"], "0:1")
+        self.assertEqual(data["references"][0]["name"], "First pass")
+        self.assertEqual(len(data["references"][0]["features"]), 1)
+        self.assertFalse((self.job / "first.geojson").exists())
+
+    def test_complete_empty_pass_and_incomplete_pass_are_distinct(self):
+        tandem.prepare(self.args)
+        meta = json.loads(tandem.read(self.job / "job.json"))
+        meta["tiles"].append({"id": "missing"})
+        tandem.save(self.tile / "first.json", [])
+        self.assertEqual(
+            tandem.comparison_source(self.job, meta, None, None, None), (None, None)
+        )
+        roof = {
+            "id": "x",
+            "xy": [[300, 300], [400, 300], [400, 400], [300, 400]],
+            "uncertain": False,
+        }
+        tandem.save(self.tile / "reviewed.json", [roof])
+        tandem.assemble(Namespace(name="reviewed", job=self.job))
+        data = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(data["evidence"]["outlineGroups"][0]["kind"], "1:0")
+        self.assertEqual(data["references"][0]["features"], [])
+        self.assertTrue(data["draft"]["features"][0]["properties"]["uncertain"])
+
     def test_frozen_comparison_and_wall_overlay(self):
         tandem.prepare(self.args)
 

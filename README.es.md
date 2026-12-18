@@ -22,9 +22,9 @@ Usá Esri World Imagery o abrí **Imágenes** para agregar un GeoTIFF, la URL de
 
 ### Revisar y exportar
 
-El borrador se abre en la misma pestaña. Seleccioná un techo, ajustá los vértices y las etiquetas y aprobá o rechazá el contorno. Si tenés dudas, dejalo pendiente.
+Si las dos pasadas difieren, abrí **Revisar diferencias**. Compará los contornos sobre la misma imagen, elegí un trazado o marcá **Tengo dudas**. También vas a ver los techos que detectó una sola pasada. Probalo en **Tutorial → Ejemplos → Pergamino → Mastrángelo**.
 
-**Guardar** descarga una sesión que podés volver a abrir. **Exportar → GeoJSON de aprobados** guarda solo los contornos aprobados. Tandem nunca sube cambios a OSM.
+Tus decisiones actualizan el borrador. Ajustá los vértices y las etiquetas y aprobá o rechazá cada contorno. **Guardar** conserva ambas alternativas en una sesión que podés volver a abrir. Con **Exportar** podés descargar tus decisiones o solo el GeoJSON de aprobados. Tandem nunca sube cambios a OSM.
 
 ## Qué incluye la guía del agente
 
@@ -32,7 +32,7 @@ El borrador se abre en la misma pestaña. Seleccioná un techo, ajustá los vér
 
 1. Buscar imágenes recientes e históricas en [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) y Esri Wayback. Alinearlas con puntos de referencia que no hayan cambiado.
 2. Trazar techos sin ver los contornos existentes. Cuando haya dudas, consultar las sombras, las imágenes anteriores y el índice de vegetación de Sentinel-2 (NDVI), según la información disponible.
-3. Revisar desplazamientos entre imágenes, huecos, duplicados y medianeras. Cuando dos trazados cubren la misma superficie pero la dividen de manera distinta, Tandem te muestra esos casos primero entre los marcados.
+3. Revisar desplazamientos, huecos, duplicados y medianeras. Marcar los techos dudosos y dar prioridad a las diferencias en la división de los techos.
 
 ## Cómo lo desarrollamos
 

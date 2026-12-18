@@ -1,0 +1,128 @@
+{
+  "P": [
+    {
+      "a": [
+        "6",
+        "8"
+      ],
+      "b": [
+        "6"
+      ],
+      "kind": "N:1",
+      "iou": 0.8647174064381163,
+      "balanced": true,
+      "priority": 0
+    }
+  ],
+  "Q": [],
+  "R": [
+    {
+      "a": [
+        "2"
+      ],
+      "b": [],
+      "kind": "1:0",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    }
+  ],
+  "S": [
+    {
+      "a": [],
+      "b": [
+        "1"
+      ],
+      "kind": "0:1",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    },
+    {
+      "a": [],
+      "b": [
+        "2"
+      ],
+      "kind": "0:1",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    },
+    {
+      "a": [],
+      "b": [
+        "3"
+      ],
+      "kind": "0:1",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    }
+  ],
+  "U": [
+    {
+      "a": [],
+      "b": [
+        "18"
+      ],
+      "kind": "0:1",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    }
+  ],
+  "V": [
+    {
+      "a": [
+        "5"
+      ],
+      "b": [
+        "5"
+      ],
+      "kind": "1:1",
+      "iou": 0.17988730970572242,
+      "balanced": false,
+      "priority": 1
+    },
+    {
+      "a": [
+        "10"
+      ],
+      "b": [],
+      "kind": "1:0",
+      "iou": 0.0,
+      "balanced": false,
+      "priority": 2
+    }
+  ],
+  "W": [
+    {
+      "a": [
+        "11",
+        "12"
+      ],
+      "b": [
+        "11"
+      ],
+      "kind": "N:1",
+      "iou": 0.8178090972876293,
+      "balanced": true,
+      "priority": 0
+    }
+  ],
+  "X": [],
+  "Y": [
+    {
+      "a": [
+        "2"
+      ],
+      "b": [
+        "2"
+      ],
+      "kind": "1:1",
+      "iou": 0.35355721653481803,
+      "balanced": false,
+      "priority": 1
+    }
+  ]
+}

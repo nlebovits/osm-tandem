@@ -22,9 +22,9 @@ Start with Esri World Imagery or use **Imagery** to add a GeoTIFF, a cloud-optim
 
 ### Review and export
 
-The draft opens in the same tab. Select a roof, adjust its corners and tags, then approve or reject it. Leave uncertain outlines pending.
+If the two passes disagree, open **Review differences**. Compare the outlines over the same image, choose a version or mark **Unsure**. You’ll also see roofs that only one pass found. Try **Tutorial → Examples → Pergamino → Mastrángelo**.
 
-**Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved footprints. Tandem never uploads to OSM.
+Your choices update the draft. Edit the corners and tags, then approve or reject each footprint. **Save work** keeps both alternatives in a session you can reopen. **Export** lets you download your decisions or just the approved GeoJSON. Tandem never uploads to OSM.
 
 ## What’s in the skill
 
@@ -32,7 +32,7 @@ The draft opens in the same tab. Select a roof, adjust its corners and tags, the
 
 1. Find recent and historical imagery through [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Align the images using landmarks that haven’t moved.
 2. Trace roofs without seeing existing footprints. Use shadows, earlier images and Sentinel-2 vegetation data (NDVI) where available to check ambiguous edges.
-3. Check image shifts, gaps, duplicates and shared walls across tiles. When two passes cover the same roof area but divide it differently, Tandem puts those cases first in the flagged queue.
+3. Check image shifts, gaps, duplicates and shared walls. Flag ambiguous roofs and put disputed splits and merges first in the review queue.
 
 ## How we developed it
 
