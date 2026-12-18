@@ -37,7 +37,7 @@ export function renderAgentLabels(){
   $('run').textContent=selected?t('Run {agent}…',{agent:labels[selected]}):t('Find an agent');
   $('areaIntro').textContent=local
     ?t('Find a neighborhood, then draw or import a boundary for your agent.')
-    :t('Run Tandem locally to map with an agent. Here you can review drafts or prepare a task ZIP.');
+    :t('Run agents locally or export a task ZIP.');
 }
 
 export function runTask(bytes,agent,model,effort,signal,update){

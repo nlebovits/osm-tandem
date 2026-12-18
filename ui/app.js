@@ -132,8 +132,6 @@ let displayedEntry, areaLabel;
 function renderProjectLabels(entry=displayedEntry){
   displayedEntry=entry;
   $('methodology').href='https://github.com/nlebovits/osm-tandem'+methodologyPath();
-  $('open').textContent=planning?t('Open draft'):t('Open');
-  $('open').title=planning?t('Open a returned draft or saved session'):t('Open or start a project');
   document.title=planning?t('OSM Tandem · Map an area'):t('OSM Tandem · Footprint review');
   const place=db.study?({
     rosario:'Rosario, Argentina',pergamino:'Pergamino, Argentina',
@@ -679,8 +677,6 @@ async function openImagery(input,root){
 }
 $('orthoFile').onchange=e=>{const f=e.target.files[0];if(f)openImagery(f)};
 button('pickSource',imageryMenu);
-button('localFile',useFile);
-button('remoteURL',remoteMenu);
 button('layerFile',()=>{$('layerPanel').hidePopover();useFile()});
 button('layerURL',()=>{$('layerPanel').hidePopover();remoteMenu()});
 button('layerBoundary',()=>{$('layerPanel').hidePopover();file('boundary')});
@@ -727,6 +723,8 @@ function planStep(n){
   $('project').scrollTop=0;
 }
 function renderPlanLabels(n){
+  $('taskHeading').textContent=[t('Map an area'),t('Map buildings'),t('Give the ZIP to your agent')][n];
+  $('openDraft').hidden=n===2;
   $('phase').textContent=[t('New project'),t('Agent task'),t('Send to agent')][n];
   if(n===1){
     $('size').textContent='≈ '+sizeLabel(db.boundary);
@@ -918,6 +916,7 @@ button('resetArea',()=>{
 });
 button('newTask',()=>startArea());
 button('importArea',()=>file('boundary'));
+button('openDraft',openMenu);
 button('openResult',()=>file('open'));
 button('editBrief',()=>planStep(1));
 $('instructions').oninput=()=>dirty(true);

@@ -25,9 +25,6 @@
     </div>
     <div class="kicker" id="eyebrow"></div>
   </div>
-  <ol id="steps" class="surface" aria-label="Mapping steps">
-    <li>Area</li><li>Agent</li><li>Handoff</li>
-  </ol>
   <nav id="mode" class="surface" aria-label="Map comparison">
     <button data-view="swipe" title="Drag the divider to compare the two sets of outlines">Swipe</button>
     <button data-view="overlay" title="Show both sets of outlines together">Overlay</button>
@@ -81,24 +78,42 @@ SOFTWARE.
 </header>
 <aside id="project" class="surface" aria-label="New mapping task">
   <div class="between">
+    <ol id="steps" aria-label="Mapping steps">
+      <li>Area</li><li>Agent</li><li>Handoff</li>
+    </ol>
     <span id="phase" class="kicker"></span>
     <button id="foldProject" aria-controls="projectBody" aria-expanded="true" aria-label="Collapse task"><svg viewBox="0 0 20 20"><path d="M4 10h12"/><path class="expand" d="M10 4v12"/></svg></button>
   </div>
   <div id="projectBody">
+    <div id="taskTitle" class="between">
+      <h2 id="taskHeading"></h2>
+      <button id="openDraft" title="Open a returned draft or saved session">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 15V5a1 1 0 0 1 1-1h5l2 2h6a1 1 0 0 1 1 1v2M2 15l2-6h14l-2 6a1.5 1.5 0 0 1-1.5 1H3a1 1 0 0 1-1-1Z"/></svg>
+        Open draft
+      </button>
+    </div>
     <section id="locate">
-      <h2>Map an area</h2>
       <p id="areaIntro">Find a neighborhood, then draw or import a boundary for your agent.</p>
       <form id="search" role="search">
         <input id="place" aria-label="Place or coordinates" placeholder="Place or coordinates" required autocomplete="off" maxlength="220">
         <button id="find" aria-label="Find place" title="Search by name, latitude and longitude, or map link"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.6"/><path d="m13 13 4 4"/></svg></button>
       </form>
       <div id="results" role="status"></div>
-      <div class="sourcePicker">
-        <button id="pickSource" class="between wide"><span>Imagery</span><span id="activeMap">Esri World Imagery</span></button>
-        <div class="row alternatives"><button id="localFile">Open GeoTIFF</button><button id="remoteURL">Add imagery URL</button></div>
+      <button id="pickSource" class="secondary" aria-haspopup="dialog" title="Choose imagery">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="2.5"/><circle cx="7" cy="7.5" r="1.25"/><path d="m3 14 4-3 2 2 4.5-5 4 4.5"/></svg>
+        <span>Imagery</span><span id="activeMap">Esri World Imagery</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>
+      </button>
+      <div id="boundaryActions">
+        <button id="draw" class="primary">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 13V6m2-2h7m2 2v5m-2 3-7 2"/><rect x="2" y="2" width="4" height="4" rx="1"/><rect x="13" y="2" width="4" height="4" rx="1"/><rect x="13" y="11" width="4" height="4" rx="1"/><rect x="2" y="13" width="4" height="4" rx="1"/></svg>
+          Draw boundary
+        </button>
+        <button id="importArea" class="secondary" title="Import boundary · GeoJSON">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12V3m-4 4 4-4 4 4M3 12v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+          Import boundary
+        </button>
       </div>
-      <button id="draw" class="primary wide">Draw boundary</button>
-      <button id="importArea" class="secondary wide">Import boundary · GeoJSON</button>
     </section>
     <section id="live" hidden>
       <div class="between">
@@ -134,7 +149,6 @@ SOFTWARE.
       <button id="stopRun" class="secondary wide">Cancel run</button>
     </section>
     <section id="prepare" hidden>
-      <h2>Map buildings</h2>
       <div class="between" id="areaInfo"><span id="size"></span><button id="redraw">Redraw</button></div>
       <p id="coverage"></p>
       <div class="row alternatives"><button id="chooseSource">Change imagery</button><button id="aerialSearch">Find open imagery</button></div>
@@ -168,7 +182,6 @@ SOFTWARE.
       <button id="resetArea" class="quiet wide">Choose another area</button>
     </section>
     <section id="handoff" hidden>
-      <h2>Give the ZIP to your agent</h2>
       <p>Attach <strong>tandem-task.zip</strong> in a chat with a coding agent, or unzip it in the agent’s workspace. Send this prompt.</p>
       <div id="prompt"></div>
       <button id="copyPrompt" class="secondary wide">Copy prompt</button>

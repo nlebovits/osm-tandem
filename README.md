@@ -19,7 +19,7 @@ Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependenc
 
 ## Choose imagery
 
-Start with Esri World Imagery, open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area. With Esri selected, Tandem checks that the visible crop covers the boundary before it starts the agent. A missing capture date, historical image or NDVI layer won’t block tracing.
+The **Imagery** menu in the project panel starts with Esri World Imagery. Use it to open a local GeoTIFF or paste a URL for a cloud-optimized GeoTIFF or STAC catalog. Choose **Find open imagery** to check OpenAerialMap for your area. With Esri selected, Tandem checks that the visible crop covers the boundary before it starts the agent. A missing capture date, historical image or NDVI layer won’t block tracing.
 
 <!-- Add a screenshot of the imagery picker once the interface settles. -->
 

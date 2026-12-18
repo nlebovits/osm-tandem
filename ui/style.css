@@ -484,29 +484,33 @@ body:has(#tour[data-step="3"][open]) #save { outline: 2px solid var(--amber); ou
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 
 /* Boundary selection and agent handoff share the editor's map. */
-body:not(.planning) :is(#project,#steps,#layerBoundary),
-.planning :is(#summary,#mode,#save,#export,#addRef,#select,#trace,#area,#legend,#queue,#newTask,#footprintsRow),
+body:not(.planning) :is(#project,#layerBoundary),
+.planning :is(#summary,#mode,#open,#save,#export,#addRef,#select,#trace,#area,#legend,#queue,#newTask,#footprintsRow),
 .planning:not(.drawing) #tools, .planning.drawing #project { display: none }
 header a { pointer-events: auto }
-.planning #open { color: #ffda96 }
 #steps {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
+  align-items: center;
   list-style: none;
-  padding: 14px 22px;
+  padding: 0;
   margin: 0;
   color: var(--dim);
-  font-size: .875rem;
-  font-weight: 495;
+  font-size: .79rem;
+  font-weight: 500;
   counter-reset: step;
 }
-#steps li { display: flex; align-items: center; gap: 7px; counter-increment: step }
-#steps li::before { content: counter(step); font-size: .8rem; opacity: .8; font-variant-numeric: tabular-nums }
-#steps li:not(:last-child)::after { content: ""; height: 1px; width: 23px; margin: 0 14px 0 7px; background: var(--line) }
-#steps [aria-current] { color: var(--amber) }
+#steps li { display: flex; align-items: center; gap: 5px; counter-increment: step }
+#steps li::before { content: counter(step); font-variant-numeric: tabular-nums }
+#steps li + li::before { border-left: 1px solid var(--line); padding-left: 12px; margin-left: 12px }
+#steps [aria-current] { color: var(--amber); font-weight: 610 }
+/* Keep the phase label for a collapsed task and the agent's live status. */
+#project:has(#projectBody[hidden],#live:not([hidden])) #steps,
+#project:has(#live:not([hidden])) #taskTitle,
+#project:has(#projectBody:not([hidden]) #live[hidden]) #phase { display: none }
+#openDraft { flex: none; color: #ffda96; font-size: .81rem; gap: 5px; padding: 7px 4px; margin: 2px -4px 0 0 }
+#openDraft svg { width: 16px; height: 16px }
 #project {
+  container-type: inline-size;
   position: fixed;
   top: var(--start);
   left: var(--edge);
@@ -520,9 +524,10 @@ header a { pointer-events: auto }
 #phase { color: var(--amber) }
 #foldProject { padding: 4px; margin: -4px; color: var(--paper) }
 #foldProject[aria-expanded=true] .expand { display: none }
-#project:has([aria-expanded=false]) { padding-block: 12px; width: 245px }
+#project:has(#projectBody[hidden]) { padding-block: 12px; width: 245px }
 #project h2 { font-size: 1.44rem; margin: 10px 0 8px }
 #project p,#results { color: #d7dfdc; font-size: .9rem; line-height: 1.5 }
+#areaIntro { text-wrap: balance }
 #project strong { font-weight: 545; color: var(--paper) }
 #project #search { display: flex; align-items: center; position: relative; margin: 18px 0 13px }
 #project #place { width: 100%; padding: 11px 41px 11px 12px; font-size: .906rem; border-radius: 10px }
@@ -544,19 +549,14 @@ header a { pointer-events: auto }
 #prompt { padding: 10px 12px; background: #0003; border-radius: 9px; user-select: all; color: #e4ede8; margin: 12px 0 8px }
 #setupCommand { margin: 14px 0; font-size: .88rem; padding: 11px 13px; border-radius: 9px; background: #0003; overflow-wrap: anywhere; user-select: all; color: var(--dim) }
 #newTask { padding-block: 9px }
-@media (max-width: 1030px) {
-  #steps { padding: 12px 14px; font-size: .82rem }
-  #steps li:not(:last-child)::after { width: 12px; margin: 0 9px 0 3px }
-}
 @media (max-width: 950px) {
   .planning { --start: 96px }
-  .planning #steps { display: none }
   #project { width: min(316px,calc(100vw - 90px)) }
   .planning #lower { z-index: 5 }
 }
 @media (max-width: 640px) {
   .planning #project { inset: auto var(--edge) max(51px,calc(env(safe-area-inset-bottom) + 35px)); width: auto; max-height: min(62dvh,calc(100dvh - 163px)); padding: 14px 16px 15px }
-  .planning #project:has([aria-expanded=false]) { width: 230px; padding-block: 10px }
+  .planning #project:has(#projectBody[hidden]) { width: 230px; padding-block: 10px }
   #project h2 { margin: 6px 0; font-size: 1.28rem }
   #project #search { margin: 12px 0 9px }
   #learn { margin-top: 12px; padding-top: 12px }
@@ -567,29 +567,53 @@ header a { pointer-events: auto }
 }
 @media (max-width: 435px) {
   .planning #examples { width: 28px; font-size: 0; gap: 0 }
-  .planning #open { font-size: .77rem; padding-inline: 8px }
   .planning .actions { flex-shrink: 0 }
 }
 @media (max-height: 620px) {
   .planning { --start: 72px }
-  .planning #steps { display: none }
   #project { max-height: calc(100dvh - 117px) }
   .planning #dock { top: 53%; transform: translateY(-50%) }
   .planning.drawing #lower { left: 50%; width: min(92vw,480px) }
 }
 
-#pickSource { justify-content: space-between; color: var(--dim); padding: 3px 1px 5px }
-#activeMap { color: #ffda96; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70% }
-#activeMap::after { content: "  ›" }
+@media (max-width: 640px) and (max-height: 800px) {
+  .planning:not(.drawing) #dock { top: 84px; transform: none }
+  .planning:not(.drawing) #dock .group { grid-auto-flow: column }
+  .planning:not(.drawing) #lower { top: 135px; width: calc(100vw - 2 * var(--edge)) }
+}
+#pickSource {
+  width: 100%; padding: 10px 11px; border-radius: 10px; font-size: .85rem;
+  justify-content: flex-start; color: var(--paper);
+}
+#pickSource svg, #boundaryActions svg { flex: none; width: 16px; height: 16px }
+#pickSource svg { color: var(--dim) }
+#activeMap {
+  margin-left: auto; overflow: hidden; text-overflow: ellipsis;
+  font-size: .83rem; font-weight: 450; color: #ffda96;
+}
+#boundaryActions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 12px }
+#boundaryActions button { min-height: 37px; font-size: .81rem; gap: 5px; white-space: normal }
+@media (pointer: coarse) {
+  #boundaryActions button, #pickSource { min-height: 44px }
+}
+@container (max-width: 300px) {
+  #taskTitle #taskHeading:lang(es) { font-size: 1.24rem }
+}
+@container (max-width: 276px) {
+  #openDraft svg, #pickSource svg:first-child { display: none }
+  #taskTitle #taskHeading:lang(es) { font-size: 1.16rem }
+  #boundaryActions svg { display: none }
+}
+@container (max-width: 266px) {
+  #steps li + li::before { margin-left: 8px; padding-left: 8px }
+  #boundaryActions button { font-size: .78rem }
+}
 #chooseSource { display: block; color: #ffda96; margin-top: 7px; font-size: .85rem }
 #photoDetails input:not([type=checkbox]) { padding: 8px; width: 100%; background: #ffffff10; border: 1px solid var(--line); border-radius: 8px; font-size: .875rem }
 #prepare #includeLabel { justify-content: flex-start }
 #sourceStatus { position: fixed; bottom: 88px; right: var(--edge); max-width: min(320px,74vw); border-radius: 9px; background: var(--glass); font-size: .8rem; padding: 8px 12px; pointer-events: none; z-index: 4 }
 @media (max-width: 640px) { #sourceStatus { bottom: auto; top: 79px; right: auto; left: 10px } }
 
-.sourcePicker { padding: 11px 0 14px; border-block: 1px solid var(--line); margin: 15px 0 }
-.sourcePicker #pickSource { margin: 0; color: var(--paper); font-weight: 540 }
-#activeMap { max-width: 68%; font-size: .86rem }
 .alternatives { gap: 9px 16px; flex-wrap: wrap; margin-top: 6px }
 .alternatives button,.alternatives #chooseSource { color: #ffda96; font-size: .85rem; margin: 0 }
 .alternatives button:hover { text-decoration: underline }
@@ -638,7 +662,6 @@ body:not(.planning) #summary:not(.editing,.collapsed) { max-height: calc(100dvh 
   .editing #queue .row { min-width: 0 }
   .editing #queue .row { flex: 1 }
   #project #search { margin: 9px 0 }
-  .sourcePicker { margin: 12px 0; padding-block: 8px }
   .alternatives { gap: 8px 13px }
   #newTask { font-size: .79rem }
 }

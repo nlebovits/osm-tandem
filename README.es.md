@@ -19,7 +19,7 @@ El agente usa [uv](https://docs.astral.sh/uv/) para instalar las dependencias co
 
 ## Elegir imágenes
 
-Empezá con Esri World Imagery, abrí un GeoTIFF local o pegá la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona. Si elegís Esri, Tandem comprueba que el recorte visible cubra el límite antes de iniciar el agente. Podés trabajar sin fecha de captura, imágenes anteriores o NDVI.
+El menú **Imágenes** del panel del proyecto muestra Esri World Imagery por defecto. Desde ahí podés abrir un GeoTIFF local o pegar la URL de un GeoTIFF optimizado para la nube (COG) o de un catálogo STAC. Elegí **Buscar imágenes abiertas** para consultar OpenAerialMap en tu zona. Si elegís Esri, Tandem comprueba que el recorte visible cubra el límite antes de iniciar el agente. Podés trabajar sin fecha de captura, imágenes anteriores o NDVI.
 
 ## Comparar y editar
 
