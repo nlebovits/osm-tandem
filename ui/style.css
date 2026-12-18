@@ -173,8 +173,7 @@ h3 { font-size: 1rem; letter-spacing: -.02em; font-weight: 585 }
   text-transform: uppercase;
   letter-spacing: .13em;
 }
-#tutorial { gap: 7px; padding: 10px 13px; color: var(--paper) }
-#tutorial svg { width: 17px; height: 17px; flex: none }
+#tutorial { flex: none }
 body:has(#tour:popover-open) #tutorial { color: var(--ink); background: var(--paper) }
 #eyebrow { margin-top: 6px; color: #edf0ea; letter-spacing: .14em; white-space: pre }
 #mode {
@@ -421,7 +420,7 @@ body:not(.planning):has(#tour:popover-open[data-step="3"] #guidePane:not([hidden
   .brand h1 img { width: 119px }
   .brand .row { gap: 7px }
   .actions { gap: 3px }
-  .badge,#tutorial { font-size: .81rem; padding: 8px; gap: 2px }
+  .badge { font-size: .81rem; padding: 8px; gap: 2px }
   #eyebrow { margin-top: 6px; font-size: .75rem; letter-spacing: .08em }
   #mode { top: 74px; gap: 0; padding: 3px }
   #mode button { padding: 9px 10px; font-size: .81rem }
@@ -439,7 +438,6 @@ body:not(.planning):has(#tour:popover-open[data-step="3"] #guidePane:not([hidden
 }
 @media (max-width: 430px) {
   .brand h1 img { width: 108px }
-  #tutorial { padding-inline: 6px }
   .actions .badge { padding-inline: 7px }
   #mode button { padding-inline: 8px }
 
@@ -463,7 +461,6 @@ body:not(.planning):has(#tour:popover-open[data-step="3"] #guidePane:not([hidden
 
   #mode button { padding: 8px 5px; font-size: .81rem }
 
-  #tutorial { padding: 7px }
 }
 @media (max-height: 620px) and (max-width: 750px) {
   :root { --start: 105px }
@@ -724,13 +721,9 @@ header .actions, #mode { flex-shrink: 0 }
 }
 @media (min-width: 951px) and (max-width: 1160px) {
   #mode button, .actions .badge { font-size: .8rem; padding-inline: 7px }
-  #tutorial { padding-inline: 7px }
   #newTask::before { display: none }
   .brand h1 img { width: 132px }
   .brand .row { gap: 6px }
-}
-@media (min-width: 951px) and (max-width: 1050px), (min-width: 621px) and (max-width: 735px), (max-width: 500px) {
-  body:not(.planning) #tutorial { flex: 0 0 32px; font-size: 0; gap: 0; padding-inline: 5px }
 }
 @media (max-width: 410px) {
   #mode button { font-size: .75rem; padding-inline: 6px }
@@ -780,24 +773,24 @@ footer > div { min-width: 0; overflow-wrap: anywhere }
 #measurements { color: var(--dim); font-size: .83rem; line-height: 1.4; white-space: pre-line; margin: -4px 0 10px; overflow-wrap: anywhere }
 
 /* Header controls share a square hit area and retain the platform language menu. */
-header .actions :is(#repo,#languagePicker) {
+header :is(#tutorial,#repo,#languagePicker) {
   display: inline-flex; align-items: center; justify-content: center;
   width: 40px; height: 40px; padding: 0; pointer-events: auto;
   color: var(--paper); cursor: pointer; transition: background-color .15s, transform .15s;
 }
-#repo svg { width: 19px; height: 19px }
+#tutorial svg,#repo svg { width: 19px; height: 19px }
 #languagePicker { position: relative; margin: 0 }
 #languagePicker svg { width: 21px; height: 21px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
 #languagePicker:focus-within { outline: 2px solid var(--amber); outline-offset: 3px }
-header .actions :is(#repo,#languagePicker):hover { background-color: #253738 }
-header .actions :is(#repo,#languagePicker):active { transform: scale(.965) }
+header :is(#tutorial,#repo,#languagePicker):hover { background-color: #253738 }
+header :is(#tutorial,#repo,#languagePicker):active { transform: scale(.965) }
 #language { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 1rem }
 @media (max-width: 1250px) {
-  header .actions :is(#repo,#languagePicker) { width: 36px; height: 36px }
+  header :is(#tutorial,#repo,#languagePicker) { width: 36px; height: 36px }
 }
 @media (max-width: 620px) {
-  header .actions :is(#repo,#languagePicker) { width: 33px; height: 33px }
-  #repo svg { width: 17px; height: 17px }
+  header :is(#tutorial,#repo,#languagePicker) { width: 33px; height: 33px }
+  #tutorial svg,#repo svg { width: 17px; height: 17px }
   #languagePicker svg { width: 19px; height: 19px }
 }
 @media (max-width: 1160px) {
