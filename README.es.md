@@ -42,10 +42,9 @@ Cada contorno empieza pendiente. Seleccioná un techo, ajustá sus vértices y e
 
 ## Cómo lo desarrollamos
 
-Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Tutorial → Ejemplos** para explorar 27 mapas de Rosario, Los Hornos, Papa Francisco y Pergamino.
+Ajustamos las instrucciones a partir de comparaciones visuales en Argentina. Abrí **Tutorial → Ejemplos** para explorar 26 mapas de Rosario, Papa Francisco y Pergamino.
 
-- En **[Los Hornos](examples/los-hornos/)**, trazamos 49 sectores del Ex Club Planeadores y usamos las sombras y la vegetación para revisar los contornos dudosos.
-- En **[Papa Francisco](examples/papa-francisco/)**, el trazado de 2026 produjo 444 contornos. La revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site) sugirió 497 techos. La estimación incluye 17 techos sin un contorno de enero. El visor conserva los trazos originales y permite comparar 470 estructuras posibles y 659 planos de techo de un análisis posterior.
+- En **[Papa Francisco](examples/papa-francisco/)**, comparamos los 438 techos que estimamos para 2023 con las 529 edificaciones que relevó el ReNaBaP en el barrio. Una misma edificación puede tener varios techos. Para 2026, a partir de los 444 contornos originales y la revisión de [cinco fechas](https://papa-francisco.lebovitsnissim.chatgpt.site), estimamos 497 techos.
 - En **[Rosario](examples/rosario/)**, ocultamos OSM durante el trazado. La [comparación de 12 zonas](https://rosario-footprints.lebovitsnissim.chatgpt.site) abarcó 500 contornos trazados por el agente y 389 elementos de OSM. Al mirar las imágenes, muchas veces preferí los contornos del agente.
 - En **[Pergamino](examples/pergamino/)**, al comparar imágenes satelitales y de dron en nueve manzanas encontramos desplazamientos sistemáticos. Agregamos controles de alineación y repetimos el ejercicio en [otras 12 manzanas de Argentina](examples/argentina/).
 

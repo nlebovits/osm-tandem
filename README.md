@@ -44,10 +44,9 @@ Every footprint starts pending. Select a roof, adjust its corners and tags as ne
 
 ## How we developed it
 
-We refined the instructions through visual comparisons in Argentina. Open **Tutorial → Examples** to explore 27 maps from Rosario, Los Hornos, Papa Francisco and Pergamino.
+We refined the instructions through visual comparisons in Argentina. Open **Tutorial → Examples** to explore 26 maps from Rosario, Papa Francisco and Pergamino.
 
-- In **[Los Hornos](examples/los-hornos/)**, we traced 49 sections of Ex Club Planeadores and used shadows and vegetation to check uncertain outlines.
-- In **[Papa Francisco](examples/papa-francisco/)**, the 2026 pass produced 444 outlines. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) suggested 497 roofs. That estimate includes 17 roofs without a January trace. The map keeps the original outlines and offers two later comparisons with 470 candidate structures and 659 roof planes.
+- In **[Papa Francisco](examples/papa-francisco/)**, we compared our estimate of 438 roofs in 2023 with the 529 buildings ReNaBaP counted in the field. A building can have several roofs. Reviewing [five dates](https://papa-francisco.lebovitsnissim.chatgpt.site) also raised the 2026 estimate to 497 roofs from 444 original outlines.
 - In **[Rosario](examples/rosario/)**, we hid OSM during tracing. The [comparison across 12 areas](https://rosario-footprints.lebovitsnissim.chatgpt.site) covered 500 agent outlines and 389 OSM features. Looking at the imagery, I often preferred the agent’s outline.
 - In **[Pergamino](examples/pergamino/)**, comparing satellite and drone imagery across nine blocks revealed systematic shifts. We added alignment checks and repeated the exercise on [12 more blocks across Argentina](examples/argentina/).
 

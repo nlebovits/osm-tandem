@@ -9,8 +9,7 @@ const $=id=>document.getElementById(id);
 // The full index also resolves bookmarks for archived comparisons.
 const studies={
   rosario:['Rosario','Compare the agent’s draft with buildings mapped by OpenStreetMap contributors.'],
-  'los-hornos':['Los Hornos','Review the roof outlines at Ex Club Planeadores in La Plata.'],
-  'papa-francisco':['Papa Francisco','Choose a year to see how the neighborhood changed over time.'],
+  'papa-francisco':['Papa Francisco','Choose 2023 to compare the roof estimate with ReNaBaP’s field count of buildings.'],
   pergamino:['Pergamino','Compare outlines drawn from satellite imagery with those drawn from drone photos.']
 };
 const statuses=['pending','accepted','rejected'];
@@ -198,6 +197,9 @@ const displaySource = source => ['Imported GeoJSON','No imagery available for tr
 function displayDescription(data){
   const description=data.description||'';
   if(!data.study)return description;
+  if(data.study==='papa-francisco'&&data.evidence?.renabapBuildings){
+    return t('Historical review estimated {roofs} roofs. ReNaBaP counted {buildings} buildings on site in 2023. One building can have several roofs.',{roofs:data.reviewedRoofs,buildings:data.evidence.renabapBuildings});
+  }
   const counts=/^(\d+) original outlines\. Historical review estimated (\d+) roofs across groups\. Group counts can change without enough evidence to redraw individual boundaries\.$/.exec(description);
   if(counts)return t('{original} original outlines. Historical review estimated {historical} roofs across groups. Group counts can change without enough evidence to redraw individual boundaries.',{original:counts[1],historical:counts[2]});
   const dates=/^Run 1 after historical review\. Other dates: (.+?)\. (NDVI [\d-]+\.|No NDVI\.) Photo aligned to the satellite grid\. Outlines extend past the 60 m frame\.$/.exec(description);

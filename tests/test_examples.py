@@ -36,6 +36,9 @@ class ExampleTests(unittest.TestCase):
             data = json.loads((ROOT / f"papa-francisco/{year}.json").read_text())
             self.assertEqual(data["reviewedRoofs"], estimated)
             self.assertEqual(len(data["reviewGroups"]), 498)
+            self.assertEqual(
+                data["evidence"].get("renabapBuildings"), 529 if year == 2023 else None
+            )
         self.assertEqual(len(data["draft"]["features"]), 444)
         layers = {layer["kind"]: len(layer["features"]) for layer in data["references"]}
         self.assertEqual(layers, {"structures": 470, "planes": 659, "year": 516})
