@@ -992,7 +992,7 @@ function githubLinks(){
 setupOutput();
 function configure(run){
   agentDialog({
-    modal,el,run,esri:map.base==='esri',photo:withPhoto(),raster:map.base==='raster'?map.raster:null,
+    modal,el,run,esri:map.base==='esri',
     task:async()=>{
       const evidence=evidenceFiles(), area=db.boundary;
       const source=await requestSource(area,true);
@@ -1008,7 +1008,7 @@ function configure(run){
         modal(t('Mapping stopped'));
         el('p',e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message);
         if($('transcript').childElementCount)item(t('View agent output'),()=>{if($('outputDialog').open)$('dialog').close();else expandOutput()});
-        item(t('Back to settings'),()=>{$('dialog').close();configure(true)});
+        item(t('Back to settings'),()=>{$('dialog').close();configure(false)});
         item(t('Return to map'),()=>$('dialog').close());
       }
     }
@@ -1170,7 +1170,7 @@ function showStep(n){
       el('p',t('Search for a place, choose imagery, then draw a boundary or import a GeoJSON polygon.'),copy);
       el('p',t('To practice on a finished map, pick a place under Examples.'),copy);
     }else if(n===2){
-      el('p',canRun?t('Add instructions, choose your agent and start mapping. Follow the agent’s messages as outlines appear.')
+      el('p',canRun?t('Add any instructions and click Start mapping. Watch the outlines appear as your agent works.')
         :t('Run Tandem locally to watch your agent map, or download the task ZIP and give it to your agent.'),copy);
     }else{
       el('p',t('Local drafts open automatically. For a ZIP task, choose Open draft and select the file your agent returned.'),copy);
@@ -1309,5 +1309,5 @@ try{
 }catch(e){
   document.body.classList.remove('loading');
   $('title').textContent=t('Start the local server');
-  message(t('From the repository folder run uv run --locked python scripts/serve.py and open the link it prints.'));
+  message(t('Ask your local agent to open Tandem and follow the link it returns.'));
 }

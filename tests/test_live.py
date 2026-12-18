@@ -121,6 +121,7 @@ class LiveTests(unittest.TestCase):
     def test_loopback_stream(self):
         with serve.ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler) as server:
             server.host = f"127.0.0.1:{server.server_port}"
+            server.prefer = "claude"
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             conn = HTTPConnection(server.host, timeout=30)
@@ -133,6 +134,11 @@ class LiveTests(unittest.TestCase):
                 "X-Tandem-Agent": "claude",
             }
             try:
+                with patch("serve.shutil.which", return_value="installed"):
+                    conn.request("GET", "/api/agent")
+                    data = json.load(conn.getresponse())
+                    self.assertEqual(data["agents"], ["claude", "codex", "gemini"])
+                    self.assertEqual(data["token"], serve.TOKEN)
                 with patch.object(
                     serve,
                     "command",
@@ -167,6 +173,7 @@ class LiveTests(unittest.TestCase):
                     self.assertLess(events.index(output[0]), events.index(tiles[0]))
                     self.assertEqual([e["pass"] for e in tiles], ["first", "reviewed"])
                     self.assertNotEqual(tiles[0]["rings"], tiles[1]["rings"])
+                    cli.assert_called_once()
                     final = events[-1]["draft"]["draft"]["features"]
                     self.assertEqual(len(final), 1)
                     self.assertEqual(

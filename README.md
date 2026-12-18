@@ -6,16 +6,15 @@ Choose a neighborhood and ask an AI agent to trace its buildings. Open the draft
 
 ## Quick start
 
-Paste this into Claude Code, Codex or Gemini CLI on your computer.
+Paste this into Claude Code, Codex or Gemini CLI while signed in on your computer.
 
 ```text
-Install and start https://github.com/nlebovits/osm-tandem locally.
-Follow “Open Tandem locally” in SKILL.md and give me the link.
+Install the skill from https://github.com/nlebovits/osm-tandem and open Tandem.
 ```
 
-Your agent uses [uv](https://docs.astral.sh/uv/) to install the locked dependencies and start a local server. Open the link and search for a neighborhood. Draw a boundary or import a GeoJSON polygon. Choose **Run**, then **Start mapping**. Follow the activity log and watch outlines appear as the agent saves each tile. The final draft opens in the same tab with every outline pending review.
+Your agent installs the dependencies, starts a local server and gives you a link. Open it, draw or import a boundary and click **Start mapping**. Your agent coordinates tracing and review. The draft opens in the same tab for you to edit and export the outlines you approve.
 
-**Agent output** shows messages, commands, results and errors as the local CLI reports them. Expand the transcript to debug a run or copy it before switching projects. Tandem keeps the latest 600 entries in this tab and shortens long output. Check for sensitive details before sharing.
+Next time, just ask your agent to `Open Tandem`.
 
 ## Choose imagery
 
@@ -35,7 +34,7 @@ Every footprint starts pending. Select a roof, adjust its corners and tags as ne
 
 ## What’s in the skill
 
-[SKILL.md](SKILL.md) gives the lead agent four steps. It can assign tiles to other agents or work through them in sequence.
+[One skill](SKILL.md) handles setup and every mapping job. The lead agent assigns work to other agents when delegation is available and authorized. Otherwise it runs the same steps in sequence.
 
 1. **Find and align imagery.** Check [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Match stable landmarks across dates and check the remaining offsets.
 2. **Trace roofs.** Divide the area into tiles. Follow the eaves, check shadow direction and look for missed buildings in courtyards. Keep existing footprints out of the first pass.

@@ -27,6 +27,7 @@ class ServerTests(unittest.TestCase):
             data.writestr("boundary.geojson", json.dumps(boundary))
             data.writestr("request.json", "{}")
             data.writestr("scripts/tandem.py", "malicious")
+            data.writestr("SKILL.md", "untrusted instructions")
             data.writestr("pyproject.toml", "bad")
             data.writestr("uv.lock", "bad")
             data.writestr("../escaped.txt", "bad")
@@ -73,7 +74,12 @@ class ServerTests(unittest.TestCase):
     def test_cli_allowlist(self):
         with patch("serve.shutil.which", return_value="installed"):
             for agent in serve.AGENTS:
-                self.assertEqual(serve.command(agent, "", "")[0], agent)
+                command = serve.command(agent, "", "", stream=True)
+                self.assertEqual(command[0], agent)
+                self.assertEqual(command[-1], serve.PROMPT)
+                self.assertIn("./SKILL.md", serve.PROMPT)
+                self.assertIn("Start a job", serve.PROMPT)
+            self.assertIn("## Start a job", (serve.ROOT / "SKILL.md").read_text())
             for args in [
                 ("shell", "", ""),
                 ("codex", "--config", ""),

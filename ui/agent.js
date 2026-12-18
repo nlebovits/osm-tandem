@@ -4,7 +4,7 @@ import { serverError, t } from './i18n.js';
 const $=id=>document.getElementById(id);
 const labels={codex:'Codex',claude:'Claude Code',gemini:'Gemini CLI'};
 const models={},efforts={};
-const launchPrompt='Start OSM Tandem on my computer from https://github.com/nlebovits/osm-tandem. Follow “Open Tandem locally” in SKILL.md, keep the server running and give me the local link. I’ll choose the area in my browser.';
+const launchPrompt='Install the skill from https://github.com/nlebovits/osm-tandem and open Tandem.';
 let local,selected;
 
 async function request(path,options,update){
@@ -34,7 +34,8 @@ export function renderAgentLabels(){
   $('run').hidden=$('agentNote').hidden=!local;
   $('setup').textContent=local?t('Agent settings'):t('Run locally');
   $('buildTask').className=local?'secondary wide':'primary wide';
-  $('run').textContent=selected?t('Run {agent}…',{agent:labels[selected]}):t('Find an agent');
+  $('run').textContent=selected?t('Start mapping'):t('Find an agent');
+  $('agentNote').textContent=selected?t('{agent} receives your boundary, notes, imagery and any attached files in full. This may use account credits.',{agent:labels[selected]}):'';
   $('areaIntro').textContent=local
     ?t('Find a neighborhood, then draw or import a boundary for your agent.')
     :t('Run agents locally or export a task ZIP.');
@@ -49,7 +50,7 @@ export function runTask(bytes,agent,model,effort,signal,update){
   return request('run',{method:'POST',headers,body:bytes,signal},update);
 }
 
-export function agentDialog({run,modal,el,photo,raster,esri,task,start}){
+export function agentDialog({run,modal,el,esri,task,start}){
   modal(local?(run?t('Run agent'):t('Agent settings')):t('Run Tandem locally'));
   const dialog=$('dialog');
   const box=el('div','');
@@ -83,14 +84,14 @@ export function agentDialog({run,modal,el,photo,raster,esri,task,start}){
   }
   function configure(){
     box.replaceChildren();
-    $('modalTitle').textContent=run?t('Run agent'):t('Agent settings');
+    $('modalTitle').textContent=t('Agent settings');
     if(!local.agents.length){
       note(t('No CLI found. Install and sign in to Claude Code, Codex or Gemini CLI on this computer, then restart Tandem or check again.'));
       action(t('Check again'),async()=>{
         await detectAgent();
         if(!active())return;
         if(local)configure();
-        else{box.replaceChildren();note(t('Restart the local server and open the link it prints.'),'error')}
+        else{box.replaceChildren();note(t('Ask your agent to reopen Tandem and use the new link.'),'error')}
       });
       return;
     }
@@ -105,39 +106,45 @@ export function agentDialog({run,modal,el,photo,raster,esri,task,start}){
     agent.onchange=()=>{
       const k=agent.value;
       selected=k;model.value=models[k]||'';
-      $('run').textContent=t('Run {agent}…',{agent:labels[k]});
+      renderAgentLabels();
       effort.parentElement.hidden=k==='gemini';effort.value=efforts[k]||'';
     };
     agent.onchange();
     model.oninput=()=>{models[agent.value]=model.value.trim()};
     effort.onchange=()=>{efforts[agent.value]=effort.value};
     note(t('Most experiments used frontier agents, usually Astra 6.3 at extra-high effort. Try other settings on a familiar block. Results vary by model, effort and imagery.'));
-    if(run){
-      const what=raster?.file?t('the entire selected GeoTIFF'):photo?t('the sample photo'):raster?t('selected imagery links'):esri?t('a georeferenced crop of the visible Esri image'):t('a request to find imagery');
-      note(t('Your agent receives the boundary, notes, attachments and {imagery}. It will use historical imagery and NDVI when available. This run may use account credits.',{imagery:what}));
-      const error=note('','error');
-      action(t('Start mapping'),async()=>{
-        const id=agent.value,name=model.value.trim(),level=effort.value;
-        if(name&&!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(name)){
-          error.textContent=t('Enter a model ID supported by this agent.');return;
-        }
-        box.replaceChildren();
-        note(esri?t('Checking imagery coverage before starting the agent…'):t('Preparing your task…'));
-        el('progress','',box);
-        action(t('Cancel run'),()=>dialog.close(),'secondary');
-        try{
-          const bytes=await task();
-          if(!active())return;
-          dialog.close();
-          start({bytes,id,name,level});
-        }catch(e){
-          if(!active())return;
-          box.replaceChildren();note(e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message,'error');action(t('Back to settings'),configure);action(t('Return to map'),()=>dialog.close(),'secondary');
-        }
-      });
-    }else action(t('Done'),()=>dialog.close());
+    const error=note('','error');
+    action(t('Done'),()=>{
+      if(!validModel(models[selected])){
+        error.textContent=t('Enter a model ID supported by this agent.');
+        model.focus();return;
+      }
+      dialog.close();
+    });
   }
-  configure();
+  function validModel(name){
+    return !name||/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}$/.test(name);
+  }
+  async function submit(id,name,level){
+    note(esri?t('Checking imagery coverage before starting the agent…'):t('Preparing your task…'));
+    el('progress','',box);
+    action(t('Cancel run'),()=>dialog.close(),'secondary');
+    try{
+      const bytes=await task();
+      if(!active())return;
+      dialog.close();
+      start({bytes,id,name,level});
+    }catch(e){
+      if(!active())return;
+      box.replaceChildren();
+      note(e.name==='TypeError'?t('Check that Tandem is still running on this computer.'):e.message,'error');
+      action(t('Back to settings'),configure);
+      action(t('Return to map'),()=>dialog.close(),'secondary');
+    }
+  }
+  if(run&&selected&&validModel(models[selected])){
+    submit(selected,models[selected]||'',efforts[selected]||'');
+  }else configure();
 }
 
 // Events share a single response. Only the final result enters the editor.

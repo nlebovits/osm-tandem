@@ -6,16 +6,15 @@ Elegí un barrio y pedile a un agente de IA que trace sus edificios. Abrí el bo
 
 ## Inicio rápido
 
-Pegá esto en Claude Code, Codex o Gemini CLI en tu computadora.
+Pegá esto en Claude Code, Codex o Gemini CLI con la sesión iniciada en tu computadora.
 
 ```text
-Instalá e iniciá https://github.com/nlebovits/osm-tandem en mi computadora.
-Seguí «Abrir Tandem en tu computadora» en SKILL.es.md y pasame el enlace.
+Instalá la skill de https://github.com/nlebovits/osm-tandem y abrí Tandem.
 ```
 
-El agente usa [uv](https://docs.astral.sh/uv/) para instalar las dependencias con las versiones fijadas e iniciar un servidor local. Abrí el enlace y buscá un barrio. Dibujá un límite o importá un polígono GeoJSON. Elegí **Ejecutar agente** y luego **Empezar a mapear**. Seguí la actividad y los contornos en el mapa a medida que el agente guarda cada tesela. El borrador final se abre en la misma pestaña con todos los contornos pendientes de revisión.
+El agente instala las dependencias, inicia el servidor local y te pasa un enlace. Abrilo, dibujá o importá un límite y elegí **Empezar a mapear**. El agente coordina el trazado y la revisión. El borrador se abre en la misma pestaña para que lo corrijas y exportes lo que apruebes.
 
-**Mensajes del agente** muestra los mensajes, comandos, resultados y errores a medida que los informa el agente local. Podés ampliar el registro para investigar un problema o copiarlo antes de cambiar de proyecto. Tandem conserva las últimas 600 entradas en esta pestaña y acorta los textos largos. Revisá si hay datos sensibles antes de compartirlos.
+La próxima vez, pedile `Abrí Tandem`.
 
 ## Elegir imágenes
 
@@ -33,7 +32,7 @@ Cada contorno empieza pendiente. Seleccioná un techo, ajustá sus vértices y e
 
 ## Qué incluye la guía del agente
 
-[SKILL.es.md](SKILL.es.md) describe cuatro pasos para el agente a cargo. El agente puede repartir las teselas entre otros agentes o recorrerlas en orden.
+[La misma guía](SKILL.es.md) se encarga de la instalación y de cada tarea de mapeo. El agente a cargo reparte el trabajo entre otros agentes cuando puede delegar. Si trabaja solo, sigue los mismos pasos en secuencia.
 
 1. **Buscar y alinear imágenes.** Consultá [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) y Esri Wayback. Compará puntos de referencia estables entre fechas y comprobá cuánto desplazamiento queda.
 2. **Trazar techos.** Dividí la zona en teselas. Seguí los aleros, verificá la dirección de las sombras y buscá edificios que hayan quedado sin trazar en los patios. Mantené los contornos existentes fuera del primer trazado.
