@@ -29,7 +29,14 @@ from transcript import Transcript
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = secrets.token_urlsafe(24)
 AGENTS = ("codex", "claude", "gemini")
-PROJECT_FILES = ("LICENSE", "SKILL.md", "SKILL.es.md", "pyproject.toml", "uv.lock")
+PROJECT_FILES = (
+    "LICENSE",
+    "NOTICE",
+    "SKILL.md",
+    "SKILL.es.md",
+    "pyproject.toml",
+    "uv.lock",
+)
 JOB_SCRIPTS = (
     "tandem",
     "review",
@@ -37,6 +44,9 @@ JOB_SCRIPTS = (
     "aerial",
     "registration",
     "edges",
+    "walls",
+    "shifts",
+    "subdivisions",
     "discover",
     "language",
 )

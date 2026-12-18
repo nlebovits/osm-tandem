@@ -22,9 +22,9 @@ Start with Esri World Imagery or use **Imagery** to add a GeoTIFF, a cloud-optim
 
 ### Review and export
 
-The draft opens in the same tab. Select a roof, adjust its corners and tags, then approve or reject it. Leave uncertain outlines pending.
+If the two passes disagree, open **Review differences**. Compare the outlines over the same image, choose a version or mark **Unsure**. You’ll also see roofs that only one pass found. Try **Tutorial → Examples → Pergamino → Mastrángelo**.
 
-**Save work** downloads a session you can reopen. **Export → Approved GeoJSON** saves only approved footprints. Tandem never uploads to OSM.
+Your choices update the draft. Edit the corners and tags, then approve or reject each footprint. **Save work** keeps both alternatives in a session you can reopen. **Export** lets you download your decisions or just the approved GeoJSON. Tandem never uploads to OSM.
 
 ## What’s in the skill
 
@@ -32,7 +32,7 @@ The draft opens in the same tab. Select a roof, adjust its corners and tags, the
 
 1. Find recent and historical imagery through [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Align the images using landmarks that haven’t moved.
 2. Trace roofs without seeing existing footprints. Use shadows, earlier images and Sentinel-2 vegetation data (NDVI) where available to check ambiguous edges.
-3. Check for gaps, duplicates and overlaps across tiles. Flag uncertain outlines for you to review.
+3. Check image shifts, gaps, duplicates and shared walls. Flag ambiguous roofs and put disputed splits and merges first in the review queue.
 
 ## How we developed it
 
@@ -76,7 +76,7 @@ Set `TANDEM_LANGUAGE=es` for Spanish terminal messages. The browser has its own 
 
 ## Sources and contributions
 
-Tandem’s code, documentation and skill are licensed under [Apache 2.0](LICENSE). The [Inter font](ui/fonts/OFL.txt), imagery and example data retain their own licenses.
+Tandem’s code, documentation and skill are licensed under [Apache 2.0](LICENSE). The [Inter font](ui/fonts/OFL.txt), imagery and example data retain their own licenses. We adapted review checks from [Nicolás Lazo’s CABA building import](https://github.com/nicolaslazo/osm-bsas-building-import) ([MIT notice](NOTICE)).
 
 The examples use IGN Argentina aerial photography, [OpenAerialMap](https://openaerialmap.org/) imagery ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), Esri World Imagery and Wayback, ReNaBaP boundaries and modified Copernicus Sentinel data. The Rosario snapshot is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL.
 

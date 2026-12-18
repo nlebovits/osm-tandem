@@ -17,6 +17,7 @@ from shapely import box, transform
 from shapely.geometry import mapping
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import disagreement
 import discover
 import tandem
 
@@ -131,6 +132,131 @@ class MappingTests(unittest.TestCase):
         self.assertTrue(
             all(abs(e["offset_m"]) <= 0.45 for e in drafted["properties"]["edgeMoves"])
         )
+
+    def test_default_comparison_from_tiles_preserves_missing_roof(self):
+        tandem.prepare(self.args)
+        roof = {
+            "id": "x",
+            "xy": [[300, 300], [400, 300], [400, 400], [300, 400]],
+            "uncertain": False,
+        }
+        tandem.save(self.tile / "first.json", [roof])
+        tandem.save(self.tile / "reviewed.json", [])
+        tandem.assemble(Namespace(name="reviewed", job=self.job))
+        data = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(data["draft"]["features"], [])
+        self.assertEqual(data["evidence"]["outlineGroups"][0]["kind"], "0:1")
+        self.assertEqual(data["references"][0]["name"], "First pass")
+        self.assertEqual(len(data["references"][0]["features"]), 1)
+        self.assertFalse((self.job / "first.geojson").exists())
+
+    def test_complete_empty_pass_and_incomplete_pass_are_distinct(self):
+        tandem.prepare(self.args)
+        meta = json.loads(tandem.read(self.job / "job.json"))
+        meta["tiles"].append({"id": "missing"})
+        tandem.save(self.tile / "first.json", [])
+        self.assertEqual(
+            tandem.comparison_source(self.job, meta, None, None, None), (None, None)
+        )
+        roof = {
+            "id": "x",
+            "xy": [[300, 300], [400, 300], [400, 400], [300, 400]],
+            "uncertain": False,
+        }
+        tandem.save(self.tile / "reviewed.json", [roof])
+        tandem.assemble(Namespace(name="reviewed", job=self.job))
+        data = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(data["evidence"]["outlineGroups"][0]["kind"], "1:0")
+        self.assertEqual(data["references"][0]["features"], [])
+        self.assertTrue(data["draft"]["features"][0]["properties"]["uncertain"])
+
+    def test_frozen_comparison_and_wall_overlay(self):
+        tandem.prepare(self.args)
+
+        def roof(key, left, right):
+            return {
+                "id": key,
+                "xy": [[left, 300], [right, 300], [right, 380], [left, 380]],
+                "uncertain": False,
+            }
+
+        other = self.job / "first.geojson"
+        # No comparisons or proposals may leak into the first drawing.
+        with self.assertRaises(ValueError):
+            tandem.assemble(Namespace(name="first", job=self.job, compare=other))
+        tandem.save(
+            self.tile / "first.json", [roof("one", 300, 400), roof("missing", 550, 600)]
+        )
+        tandem.assemble(Namespace(name="first", job=self.job))
+        original = other.read_bytes()
+        tandem.save(
+            self.tile / "reviewed.json",
+            [roof("left", 300, 360), roof("right", 359.8, 400)],
+        )
+        tandem.assemble(Namespace(name="reviewed", job=self.job, compare=other))
+        result = json.loads(tandem.read(self.job / "reviewed.tandem.json"))
+        self.assertEqual(original, other.read_bytes())
+        self.assertEqual(
+            result["draft"], json.loads(tandem.read(self.job / "reviewed.geojson"))
+        )
+        group, miss = result["evidence"]["outlineGroups"]
+        self.assertEqual((group["kind"], group["priority"]), ("N:1", 0))
+        self.assertEqual(miss["kind"], "0:1")
+        self.assertEqual(miss["b"], ["r000c000-missing"])
+        for f in result["draft"]["features"]:
+            self.assertTrue(f["properties"]["uncertain"])
+            self.assertEqual(f["properties"]["status"], "pending")
+            self.assertEqual(f["properties"]["reviewPriority"], 0)
+            self.assertEqual(f["properties"]["tags"], {"building": "yes"})
+        refs = {l["kind"]: l for l in result["references"]}
+        self.assertEqual(len(refs["comparison-pass"]["features"]), 2)
+        self.assertTrue(
+            all(not f["properties"] for f in refs["comparison-pass"]["features"])
+        )
+        import shapely as sh
+
+        if hasattr(sh, "coverage_clean") and sh.geos_version >= (3, 14):
+            layer = refs["wall-proposals"]
+            edited = layer["features"][1]
+            self.assertEqual(
+                edited["properties"]["original"],
+                result["draft"]["features"][1]["geometry"],
+            )
+            self.assertNotEqual(edited["properties"]["original"], edited["geometry"])
+        csv = self.job / "checks.csv"
+        argv = [
+            "disagreement",
+            str(self.job / "reviewed.geojson"),
+            str(csv),
+            "--second",
+            str(other),
+        ]
+        with patch.object(sys, "argv", argv):
+            disagreement.main()
+            with self.assertRaises(FileExistsError):
+                disagreement.main()
+        report = json.loads(tandem.read(self.job / "checks.groups.json"))
+        self.assertEqual([r["kind"] for r in report], ["N:1", "0:1"])
+        self.assertEqual(report[0]["a"], group["a"])
+
+    def test_suspect_shift_suppresses_edge_proposals(self):
+        from edges import suggestions
+
+        meta = {
+            "tiles": [{"id": "t", "registration": {"persistent_pixels": 60}}],
+            "shiftWarnings": [{"tile": "t", "date": "2020-01-01"}],
+        }
+        with patch("edges.cv.imread", side_effect=AssertionError("unsafe mask read")):
+            self.assertIsNone(
+                suggestions(
+                    self.job,
+                    meta,
+                    [{"properties": {"tile": "t"}}],
+                    [box(0, 0, 3, 4)],
+                    None,
+                    None,
+                )
+            )
 
     def test_single_date_and_missing_tile(self):
         tandem.prepare(self.args)

@@ -862,3 +862,31 @@ header :is(#tutorial,#repo,#languagePicker):active { transform: scale(.965) }
   #outputDialog { padding: 12px 16px 16px }
   #live #stopRun { margin-top: 8px }
 }
+
+/* One decision covers the whole disputed group, including an empty side. */
+#differences { justify-content: space-between; color: var(--paper); padding: 9px 11px }
+#differences::after { content: "›"; font-size: 1.12rem; line-height: 1; color: var(--dim) }
+#restoreChoices { font-size: .84rem; margin-top: 8px; color: var(--amber) }
+#difference > .between { border-block: 1px solid var(--line); padding: 6px 0; margin: 10px 0 13px; font-size: .85rem }
+#difference > .between button { height: 31px; padding: 0 5px; gap: 2px }
+#caseQuestion { font-size: 1.15rem; letter-spacing: -.024em; margin-bottom: 6px }
+#caseHint { color: var(--dim); font-size: .88rem }
+#caseOptions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 13px }
+#caseOptions button { border: 1px solid var(--line); min-height: 38px; padding: 6px; white-space: normal }
+#caseOptions button[data-side="unsure"] { grid-column: 1/-1; min-height: 32px; color: var(--dim) }
+#caseOptions [data-side="a"]::before,#caseOptions [data-side="b"]::before {
+  content: ""; height: 3px; flex: 0 0 11px; border-radius: 1px; background: var(--mint)
+}
+#caseOptions [data-side="b"]::before { background: var(--amber) }
+#caseOptions button[aria-pressed=true] { border-color: #ffffffad; background: #ffffff1f; color: white }
+#caseStatus { margin-top: 10px }
+#caseEdit { padding: 8px }
+body:has(#difference:not([hidden])) :is(#trace,#area,#addRef) { display:none }
+@media(max-width:620px) {
+  #difference > .between { margin: 4px 0 7px; padding: 0 }
+  #caseOptions { grid-template-columns: 1fr 1fr 1fr; margin-top: 8px }
+  #caseOptions button[data-side="unsure"] { grid-column: auto }
+  #caseQuestion { font-size: 1rem; margin-bottom: 2px }
+  #caseHint,#caseStatus { font-size: .8rem }
+  #caseEdit,#caseStatus { margin-top: 6px }
+}

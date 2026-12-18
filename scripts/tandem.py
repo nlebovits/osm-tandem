@@ -20,6 +20,8 @@ from rasterio.transform import from_origin
 from rasterio.vrt import WarpedVRT
 from shapely import Polygon, STRtree, box, transform, union_all
 from shapely.geometry import mapping, shape
+from shifts import check_shifts
+from walls import review_walls
 
 
 def read(path):
@@ -201,6 +203,7 @@ def prepare(args):
     out = args.job
     out.mkdir(parents=True, exist_ok=False)
     tiles = []
+    reports = {}
     for row in range(rows):
         for col in range(cols):
             x, y = left + col * side, top - row * side
@@ -236,6 +239,7 @@ def prepare(args):
                         history.add(day, im, mask, day in offsets)
             if history is not None:
                 report = history.finish()
+                reports[key] = report
                 save(folder / "registration.json", report)
                 tile["registration"] = {
                     "aligned": report["aligned"],
@@ -270,6 +274,14 @@ def prepare(args):
         home(left - pad + i * preview, top + pad - j * preview)
         for i, j in [(0, 0), (1, 0), (0, 1)]
     ]
+    warnings = check_shifts(tiles, reports)
+    if warnings:
+        print(
+            tr(
+                f"Check {len(warnings)} isolated shifts in job.json before tracing.",
+                f"Revisá {len(warnings)} desplazamientos aislados en job.json antes de trazar.",
+            )
+        )
     save(
         out / "job.json",
         {
@@ -278,6 +290,7 @@ def prepare(args):
             "ndviDate": args.ndvi_date,
             "offsetsEastNorth": offsets,
             "captures": {k: v.name for k, v in dates.items()},
+            "shiftWarnings": warnings,
             "registration": args.registration if len(dates) > 1 else "off",
             "crs": crs.to_string(),
             "boundary": mapping(area),
@@ -381,9 +394,113 @@ def tile_results(path, meta, t, region, back):
     return features, geoms
 
 
+def wall_layer(features, geoms, back):
+    """Keep the complete proposed coverage separate from the editable draft."""
+    flags, changes = review_walls(geoms)
+    for i, reason in flags.items():
+        features[i]["properties"]["flags"].append(reason)
+    if not changes:
+        return None
+    layer = []
+    for i, f in enumerate(features):
+        geom = f["geometry"]
+        props = {}
+        if i in changes:
+            props["original"] = geom
+            geom = mapping(transform(changes[i], back, interleaved=False))
+        layer.append(
+            {"type": "Feature", "id": f["id"], "geometry": geom, "properties": props}
+        )
+    return {
+        "type": "FeatureCollection",
+        "kind": "wall-proposals",
+        "name": "Suggested walls",
+        "changed": len(changes),
+        "features": layer,
+    }
+
+
+def compare_pass(features, geoms, reference, forward):
+    """Attach review reasons after the drawing pass, preserving IDs and tags."""
+    from disagreement import group_report, roofs
+
+    lookup = {f["id"]: f["properties"] for f in features}
+    a = list(zip(lookup, geoms, strict=True))
+    b = []
+    layer = []
+    for key, geom in roofs(reference):
+        other = transform(geom, forward, interleaved=False)
+        if other.is_empty or not other.is_valid or not other.area:
+            raise ValueError(
+                tr(
+                    "Check reference coordinates.",
+                    "Revisá las coordenadas de referencia.",
+                )
+            )
+        b.append((key, other))
+        # The reference provides geometry only. Never copy its tags to the draft.
+        layer.append(
+            {"type": "Feature", "id": key, "geometry": mapping(geom), "properties": {}}
+        )
+    groups = group_report(a, b)
+    for group in groups:
+        if group["priority"] == 3:
+            continue
+        left, right = len(group["a"]), len(group["b"])
+        if not right:
+            reason = tr(
+                "No strong match in the other pass",
+                "Sin coincidencia clara en la otra pasada",
+            )
+        elif group["kind"] == "1:1":
+            reason = tr(
+                "Check the difference in roof area",
+                "Revisá la diferencia de superficie",
+            )
+        else:
+            reason = tr(
+                f"Check divisions · {left} here, {right} in the other pass",
+                f"Revisá las divisiones · {left} acá, {right} en la otra pasada",
+            )
+        for key in group["a"]:
+            props = lookup[key]
+            props["flags"].append(reason)
+            props["reviewPriority"] = group["priority"]
+    return groups, {
+        "type": "FeatureCollection",
+        "kind": "comparison-pass",
+        "name": "Other pass",
+        "features": layer,
+    }
+
+
+def comparison_source(job, meta, region, back, compare):
+    """Use a complete frozen pass. Partial coverage would create false omissions."""
+    first = job / "first.geojson"
+    if compare is not None:
+        label = "First pass" if compare.resolve() == first.resolve() else "Other pass"
+        return json.loads(read(compare)), label
+    if first.is_file():
+        return json.loads(read(first)), "First pass"
+    # Some runs save the individual tiles without assembling the first pass.
+    tiles = [(job / t["id"] / "first.json", t) for t in meta["tiles"]]
+    if not tiles or not all(path.is_file() for path, _ in tiles):
+        return None, None
+    features = []
+    for path, tile in tiles:
+        batch, _ = tile_results(path, meta, tile, region, back)
+        features.extend(batch)
+    return {"type": "FeatureCollection", "features": features}, "First pass"
+
+
 def assemble(args):
     job = args.job
     meta = json.loads(read(job / "job.json"))
+    compare = getattr(args, "compare", None)
+    if compare and args.name == "first":
+        raise ValueError(
+            tr("Keep the first pass blind.", "Mantené la primera pasada a ciegas.")
+        )
     crs = meta["crs"]
     back = project(crs, 4326)
     region = transform(shape(meta["boundary"]), project(4326, crs), interleaved=False)
@@ -411,9 +528,6 @@ def assemble(args):
                 features[a]["properties"]["flags"].append(
                     "Overlaps " + features[b]["id"]
                 )
-    for f in features:
-        if f["properties"]["flags"]:
-            f["properties"]["uncertain"] = True
     fc = {"type": "FeatureCollection", "features": features}
     review = job / (args.name + ".tandem.json")
     geo = job / (args.name + ".geojson")
@@ -439,6 +553,8 @@ def assemble(args):
         if "registration" in tile:
             report = json.loads(read(job / tile["id"] / "registration.json"))
             registration[tile["id"]] = report
+    warnings = check_shifts(meta["tiles"], registration)
+    meta["shiftWarnings"] = warnings
     if registration:
         count = sum(len(r["aligned"]) for r in registration.values())
         total = sum(len(r["captures"]) for r in registration.values())
@@ -446,6 +562,47 @@ def assemble(args):
             f" {count} of {total} supporting views passed alignment and duplicate checks.",
             f" {count} de {total} imágenes de apoyo pasaron los controles de alineación y duplicados.",
         )
+    groups = None
+    if args.name != "first":
+        shifts = {}
+        for warning in warnings:
+            shifts.setdefault(warning["tile"], []).append(
+                warning["date"] + " · " + warning["reason"]
+            )
+        for f in features:
+            props = f["properties"]
+            props["flags"].extend(shifts.get(props["tile"], []))
+        if warnings:
+            description += tr(
+                " Check isolated image shifts before using historical edges.",
+                " Revisá los desplazamientos aislados antes de usar bordes históricos.",
+            )
+        if compare is not None or args.name == "reviewed":
+            source, label = comparison_source(job, meta, region, back, compare)
+        else:
+            source = None
+        if source is not None:
+            groups, other = compare_pass(features, geoms, source, project(4326, crs))
+            other["name"] = label
+            # An entirely empty side can still be a valid comparison.
+            if any(g["kind"] != "1:1" or g["iou"] < 1 - 1e-8 for g in groups):
+                references.append(other)
+            extra = sum(g["kind"] == "0:1" for g in groups)
+            if extra:
+                description += tr(
+                    f" Check {extra} unmatched outlines in the other pass.",
+                    f" Revisá {extra} contornos sin coincidencia de la otra pasada.",
+                )
+        walls = wall_layer(features, geoms, back)
+        if walls:
+            references.append(walls)
+            description += tr(
+                " Compare suggested walls in Overlay.",
+                " Revisá las medianeras sugeridas en Superponer.",
+            )
+    for f in features:
+        if f["properties"]["flags"]:
+            f["properties"]["uncertain"] = True
     if args.name != "first" and any(
         r["persistent_pixels"] for r in registration.values()
     ):
@@ -495,6 +652,8 @@ def assemble(args):
                 "ndviDate": meta.get("ndviDate"),
                 "offsetsEastNorth": meta.get("offsetsEastNorth", {}),
                 "registration": registration,
+                "shiftWarnings": warnings,
+                **({"outlineGroups": groups} if groups is not None else {}),
             },
             "photo": {"data": photo, "corners": meta["corners"]},
             "draft": fc,
@@ -696,6 +855,15 @@ def main():
         ),
     )
     p.set_defaults(func=assemble)
+    p.add_argument(
+        "--compare",
+        type=Path,
+        metavar="GEOJSON",
+        help=tr(
+            "Compare another frozen pass instead of the complete first pass.",
+            "Compará con otra pasada cerrada en lugar de la primera pasada completa.",
+        ),
+    )
     p.add_argument("job", type=Path)
     p.add_argument(
         "--name", default="reviewed", choices=["first", "reviewed", "second"]

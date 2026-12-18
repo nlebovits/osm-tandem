@@ -1,4 +1,5 @@
 import { getLanguage, initializeLanguage, locale, t } from './i18n.js';
+import {differences,viewCase,decideCase,reviewLog,choiceKey} from './differences.js';
 import {connect,philadelphia,isAerialPhoto} from './imagery.js';
 import {setupOutput,resetOutput,expandOutput} from './output.js';
 import {agentDialog,detectAgent,renderAgentLabels,watchRun} from './agent.js';
@@ -98,6 +99,11 @@ function normalize(input,name) {
     }
   }
   checkCollection(d.draft,true);
+  if(d.differenceReview){
+    for(const entry of Object.values(d.differenceReview)){
+      if(entry.parked)checkCollection(fc(entry.parked),true);
+    }
+  }
   d.references??=[];
   for(const l of d.references)checkCollection(l);
   if(d.photo){
@@ -113,7 +119,7 @@ function openData(data,entry=null,plan=false,fromRun=false) {
   stopSearch();
   document.body.classList.toggle('planning',planning);
   $('project').hidden=!planning;
-  db=data;current=null;
+  db=data;current=null;prepareCases();
   $('edgeFilter').hidden=!db.references.some(r=>r.kind==='edge-proposals');
   resumeAfter=null;dirty(false);undo=[];tagsDirty=false;
   $('undo').disabled=true;$('filter').value='pending';$('frame').checked=$('footprints').checked=true;
@@ -167,6 +173,11 @@ function renderProjectLabels(entry=displayedEntry){
 // Keep the study ID in saved sessions. Imported layers keep their own names.
 function comparison(r,i){
   if(r.kind==='edge-proposals')return {name:t('Suggested edges'),tab:t('Suggested'),origin:t('Small adjustments supported by the target and at least two older images.')};
+  if(r.kind==='wall-proposals')return {name:t('Suggested walls'),tab:t('Walls'),origin:t('Shared wall corrections for review. The original outlines are unchanged.')};
+  if(r.kind==='comparison-pass'){
+    const label=t(r.name==='First pass'?'First pass':'Other pass');
+    return {name:label,tab:label,origin:t('Compare how each pass divides the same roof area.')};
+  }
   if(r.kind==='structures')return {name:t('Structure candidates'),tab:t('Structures'),origin:t('Later review · structural candidates, including multipart outlines.')};
   if(r.kind==='planes')return {name:t('Roof planes'),tab:t('Planes'),origin:t('One structure can have several roof planes.')};
   const name=String(r.name||t('Layer {number}',{number:i+1}));
@@ -228,7 +239,7 @@ function sources(active){
   $('draftSource').textContent=db.study?t('AI trace · Esri satellite {year}',{year:date}):displaySource(db.source)||t('Editable draft');
   const evidence=db.evidence;
   $('description').textContent=description;
-  $('sources').hidden=!evidence||(!db.study&&!Array.isArray(evidence.activity));
+  $('sources').hidden=!evidence||(!db.study&&!Array.isArray(evidence.activity)&&!evidence.outlineGroups&&!evidence.shiftWarnings?.length&&!db.references.some(r=>r.kind==='wall-proposals'));
   if(db.study&&evidence?.weak?.length){
     $('description').textContent+=' '+t('Weak alignment on {dates}.',{dates:evidence.weak.join(', ')});
   }
@@ -243,9 +254,10 @@ function sources(active){
 }
 function selectLayer(i){
   map.layer=i;
-  if(db.references[i]?.kind==='edge-proposals')map.mode='overlay';
+  if(['edge-proposals','wall-proposals','comparison-pass'].includes(db.references[i]?.kind))map.mode='overlay';
   if(map.mode==='draft')map.mode='swipe';
   layers();
+  if(current)renderReviewLabels();
 }
 function layers(){
   const refs=db.references, active=refs[map.layer];
@@ -289,6 +301,10 @@ async function loadExample(entry,signal) {
     }
     if(signal?.aborted)return;
     d.study=entry.group;
+    if(d.study==='pergamino'){
+      const groups=await get('../examples/pergamino-differences.json',signal);
+      d.evidence.outlineGroups=groups[entry.id]||[];
+    }
     const data=normalize(d,entry.name);
     openData(data,entry);
     return db===data;
@@ -355,7 +371,147 @@ function area(g){
   if(!areas.has(g))areas.set(g,areaM2(g));
   return areas.get(g);
 }
+// Case navigation stays separate from the per-footprint approval queue.
+let cases=[],caseIndex=-1,priorView=null,storageKey=null,restore=null;
+function prepareCases(){
+  caseIndex=-1;priorView=null;storageKey=restore=null;
+  $('restoreChoices').hidden=$('difference').hidden=true;
+  cases=differences(db);
+  if(!cases.length||db.differenceReview||db.draft.features.some(f=>f.properties.status!=='pending'))return;
+  const session=db;
+  choiceKey(db,cases).then(key=>{
+    if(!key||session!==db)return;
+    storageKey=key;
+    if(db.differenceReview){cacheChoices();return}
+    if(undo.length)return;
+    const found=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(found)&&found.length===cases.length&&found.some(Boolean)
+       &&found.every(v=>v===null||['a','b','unsure'].includes(v))){
+      restore=found;
+      $('restoreChoices').hidden=false;
+    }
+  }).catch(()=>{storageKey=null});
+}
+function cacheChoices(){
+  if(!storageKey)return;
+  const values=cases.map(c=>db.differenceReview?.[c.index]?.choice??null);
+  try{
+    if(values.some(Boolean))localStorage.setItem(storageKey,JSON.stringify(values));
+    else localStorage.removeItem(storageKey);
+  }catch{storageKey=null}
+}
+function updateDifferences(){
+  const open=cases.filter(c=>!['a','b'].includes(db.differenceReview?.[c.index]?.choice));
+  $('differences').hidden=!cases.length;
+  $('differences').textContent=open.length?t('Review differences · {count}',{count:fmt(open.length)}):t('Revisit choices');
+  $('restoreChoices').hidden=!restore||!!db.differenceReview||undo.length>0;
+  return open.length;
+}
+function renderDifference(){
+  if(caseIndex<0)return;
+  const c=cases[caseIndex];
+  const v=viewCase(db,c);
+  const first=db.references[c.layer]?.name==='First pass';
+  const sample=db.study==='pergamino';
+  const aLabel=t(sample?'Run 1':first?'Revised':'Pass A');
+  const bLabel=t(sample?'Run 2':first?'First pass':'Pass B');
+  const count=(n,name)=>c.a.length===c.b.length?name:
+    !n?t('No roof'):n===1?t('1 roof'):t('{count} roofs',{count:fmt(n)});
+  $('casePosition').parentElement.hidden=cases.length===1;
+  $('casePosition').textContent=t('Case {index} of {count}',{index:fmt(caseIndex+1),count:fmt(cases.length)});
+  $('panelLabel').textContent=t('Compare traces');
+  $('caseQuestion').textContent=t(!c.a.length?'Possible missing roof':!c.b.length?'Is this a roof?':
+    c.a.length===c.b.length?'Which outline fits?':'One roof or several?');
+  const question=!c.a.length||!c.b.length?'Check for an eave or a cast shadow. Rule out vehicles and stored materials.':
+    c.a.length===c.b.length?'Follow the eaves. Check for shadows and open yards.':
+    'Look for a gap, separate eaves or a wall shadow.';
+  $('caseHint').textContent=t(question)+(sample&&map.base==='local'&&db.photo?' '+t('Satellite outlines on the drone photo.'):'');
+  const [left,right,unsure]=$('caseOptions').children;
+  // Match the left and right sides of Swipe, including in the keyboard order.
+  left.textContent=count(c.b.length,bLabel);
+  right.textContent=count(c.a.length,aLabel);
+  left.disabled=!v.canUseOther;
+  for(const btn of [left,right,unsure])btn.setAttribute('aria-pressed',String(btn.dataset.side===v.choice));
+  $('caseStatus').textContent=t(!v.canUseOther?'Complex outline. Inspect it and draw any changes manually.':
+    v.choice==='unsure'?'Still open. You can come back to this case.':
+    !v.choice?'Choose what to keep in the draft. Each roof still needs approval.':
+    !v.active.length?'Omitted from the draft. You can reverse this choice.':
+    v.active.every(f=>f.properties.status==='pending')?'In the draft, awaiting approval.':'In the draft. Review individual decisions in the editor.');
+  $('caseEdit').hidden=!v.active.length;
+  $('draftView').textContent=$('draftLabel').dataset.name=aLabel;
+  $('refView').textContent=$('refLabel').dataset.name=bLabel;
+  $('draftView').title=aLabel;
+  $('refView').title=bLabel;
+  const geometry={type:'MultiPolygon',coordinates:[...v.a,...v.b].flatMap(f=>
+    f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates)};
+  map.difference={a:v.a,b:v.b,geometry};
+  map.draw();
+}
+function openDifference(n){
+  if(!cases.length||!flush()||map.tool!=='select')return;
+  message('');
+  if(caseIndex<0){
+    priorView={layer:map.layer,mode:map.mode,footprints:$('footprints').checked};
+    current=map.selection=resumeAfter=null;
+    $('footprints').checked=true;
+    map.mode='overlay';
+  }
+  if(!['swipe','overlay'].includes(map.mode))map.mode='overlay';
+  caseIndex=(n+cases.length)%cases.length;
+  const c=cases[caseIndex];
+  if(c.layer>=0)map.layer=c.layer;
+  collapse(false);layers();panel();
+  map.fit(map.difference.geometry,true);
+}
+function closeDifference(){
+  if(caseIndex<0)return;
+  map.layer=priorView.layer;map.mode=priorView.mode;
+  $('footprints').checked=priorView.footprints;
+  caseIndex=-1;map.difference=null;priorView=null;
+  layers();panel();
+}
+button('differences',()=>{
+  const next=cases.findIndex(c=>!db.differenceReview?.[c.index]?.choice);
+  const unsure=cases.findIndex(c=>db.differenceReview?.[c.index]?.choice==='unsure');
+  openDifference(next>=0?next:Math.max(0,unsure));
+});
+button('caseNext',()=>openDifference(caseIndex+1));
+button('casePrev',()=>openDifference(caseIndex-1));
+button('caseEdit',()=>{
+  const first=viewCase(db,cases[caseIndex]).active[0];
+  closeDifference();map.mode='draft';$('filter').value='pending';pick(first,true);
+});
+function chooseTraces(choices){
+  const undoChoices=[];
+  try{
+    for(const [c,choice] of choices)undoChoices.push(decideCase(db,c,choice));
+  }catch{
+    for(const cancel of undoChoices.reverse())cancel();
+    return message(t('Check these outlines manually. The draft is unchanged.'));
+  }
+  const at=caseIndex;
+  checkpoint(()=>{
+    for(const cancel of undoChoices.reverse())cancel();
+    current=null;
+    if(at>=0)openDifference(at);
+    cacheChoices();
+  });
+  restore=null;resumeAfter=null;cacheChoices();panel();
+}
+for(const btn of $('caseOptions').children)btn.onclick=()=>{
+  const c=cases[caseIndex],v=viewCase(db,c),choice=btn.dataset.side;
+  if(choice===v.choice)return;
+  if(v.active.some(f=>f.properties.status!=='pending')&&
+    !confirm(t('This will reopen reviewed roofs in this group. Continue?')))return;
+  chooseTraces([[c,choice]]);
+};
+button('restoreChoices',()=>{
+  if(!restore||undo.length||db.differenceReview)return;
+  chooseTraces(cases.map((c,i)=>[c,restore[i]]).filter(([,choice])=>choice));
+});
+
 function progress(){
+  const unresolved=updateDifferences();
   const all=db.draft.features;
   const approved=all.filter(f=>f.properties.status==='accepted').length;
   const rejected=all.filter(f=>f.properties.status==='rejected').length;
@@ -375,9 +531,9 @@ function progress(){
   $('next').firstChild.textContent=queue.length?t('Next'):t('None');
   $('next').ariaLabel=queue.length?t('Next roof'):t('No roofs in this filter');
   $('next').title=queue.length?t('Next roof'):t('No roofs in this filter');
-  $('queue').hidden=map.tool!=='select'||!all.length;
-  if(!planning&&!all.length&&map.tool==='select')message(t('No outlines. Check the imagery and use Draw roof to add buildings.'));
-  if(all.length && approved+rejected===all.length && !current)message(t('Review complete. Use Export to save the approved outlines.'));
+  $('queue').hidden=caseIndex>=0||map.tool!=='select'||!all.length;
+  if(!planning&&!all.length&&!cases.length&&map.tool==='select')message(t('No outlines. Check the imagery and use Draw roof to add buildings.'));
+  if(!unresolved && all.length && approved+rejected===all.length && !current)message(t('Review complete. Use Export to save the approved outlines.'));
 }
 function matches(f){
   const filter=$('filter').value,p=f.properties;
@@ -385,7 +541,12 @@ function matches(f){
   return filter==='all'||(filter==='flagged'?p.uncertain:p.status===filter);
 }
 function next(direction=1,auto=false) {
-  const all=db.draft.features;
+  if(caseIndex>=0)return openDifference(caseIndex+direction);
+  // Rank flagged cases without reordering the draft or the regular queue.
+  const draft=db.draft.features;
+  const all=$('filter').value==='flagged'
+    ?[...draft].sort((a,b)=>(a.properties.reviewPriority??3)-(b.properties.reviewPriority??3))
+    :draft;
   const start=current||resumeAfter;
   const i=start?all.indexOf(start):(direction>0?-1:0);
   for(let n=1;n<=all.length;n++){
@@ -404,7 +565,8 @@ function pick(f,focus=false){
   if(focus||current)$('scroll').scrollTop=0;
   if(current)collapse(false);
   else if(compact.matches)collapse(true);
-  if(current?.properties.edgeMoves?.length&&db.references[map.layer]?.kind==='edge-proposals'){map.mode='overlay';layers()}
+  const kind=db.references[map.layer]?.kind;
+  if(current&&(kind==='wall-proposals'||kind==='comparison-pass'||kind==='edge-proposals'&&current.properties.edgeMoves?.length)){map.mode='overlay';layers()}
   else if(current&&map.mode!=='draft'&&map.mode!=='overlay'){map.mode='draft';layers()}
   if(current&&focus)map.fit(current.geometry,true);
   else if(current)map.reveal(current.geometry);
@@ -449,8 +611,12 @@ function showStatus(status){
 }
 // A proposal applies only to the exact outline the agent reviewed.
 function edgeChange(){
-  if(!current?.properties.edgeMoves?.length)return null;
-  const alt=db.references.find(r=>r.kind==='edge-proposals')?.features.find(f=>f.id===current.id);
+  if(!current)return null;
+  const active=db.references[map.layer];
+  const layer=active?.kind==='wall-proposals'?active
+    :current.properties.edgeMoves?.length?db.references.find(r=>r.kind==='edge-proposals'):null;
+  if(!layer)return null;
+  const alt=layer.features.find(f=>f.id===current.id);
   if(!alt?.properties?.original||alt.geometry.type!=='Polygon'||alt.geometry.coordinates.length!==1)return null;
   const ring=JSON.stringify(current.geometry.coordinates);
   if(ring===JSON.stringify(alt.properties.original.coordinates))return {shape:alt.geometry,restore:false};
@@ -474,16 +640,19 @@ function panel(){
 
   tagsDirty=false;map.selection=current;progress();map.draw();
   if(!current)$('scroll').scrollTop=0;
-  $('inspection').hidden=$('overview').hidden=!current;
-  $('context').hidden=!!current;
+  $('inspection').hidden=!current;
+  $('overview').hidden=!current&&caseIndex<0;
+  $('context').hidden=!!current||caseIndex>=0;
+  $('difference').hidden=caseIndex<0;
   renderReviewLabels();
-  $('summary').classList.toggle('editing',!!current);
+  $('summary').classList.toggle('editing',!!current||caseIndex>=0);
   if(!current)return;
   const p=current.properties;
   $('notes').value=p.reviewNote||'';$('flag').checked=p.uncertain;
   $('tags').replaceChildren();for(const [k,v] of Object.entries(p.tags))tagRow(k,v);
 }
 function renderReviewLabels(){
+  if(caseIndex>=0)return renderDifference();
   $('panelLabel').textContent=current?t('Roof review'):t('Footprint review');
   if(!current)return;
   const p=current.properties;
@@ -520,7 +689,7 @@ function renderReviewLabels(){
   $('measurements').textContent=facts.join('\n');
   const move=edgeChange();
   $('applyEdges').hidden=!move;
-  if(move)$('applyEdges').textContent=move.restore?t('Restore original edges'):t('Use suggested edges');
+  if(move)$('applyEdges').textContent=move.restore?t('Restore original edges'):db.references[map.layer]?.kind==='wall-proposals'?t('Use suggested wall'):t('Use suggested edges');
   showStatus(p.status);
 }
 function decide(status) {
@@ -541,7 +710,7 @@ function tool(t){
   map.tool=t;map.points=[];$('undo').disabled=!undo.length;message('');
   for(const k of ['select','trace','area'])$(k).setAttribute('aria-pressed',String(t===k));
   $('tip').hidden=t==='select';
-  $('queue').hidden=t!=='select'||!db.draft.features.length;
+  $('queue').hidden=caseIndex>=0||t!=='select'||!db.draft.features.length;
   if(t!=='select')collapse(true);
   if(t==='trace')$('footprints').checked=true;
   renderDrawingTip();
@@ -575,6 +744,10 @@ function finish(){
   }
 }
 function undoLast(){
+  if(caseIndex>=0){
+    if(!undo.length)return;
+    closeDifference();
+  }
   if(map.points.length){map.points.pop();$('undo').disabled=!map.points.length&&!undo.length;map.draw();return}
   if(!flush())return;
   if(map.tool!=='select')tool('select');
@@ -598,6 +771,7 @@ function exportMenu(){
   const approved=db.draft.features.filter(f=>f.properties.status==='accepted');
   el('p',t('{count} approved out of {total}. Check for duplicate or intersecting buildings against current OSM data. No changes are sent to OSM.',{count:fmt(approved.length),total:fmt(db.draft.features.length)}));
   item(t('Approved GeoJSON'),()=>download('approved.geojson',fc(approved.map(f=>({type:'Feature',geometry:f.geometry,properties:f.properties.tags})))),t('Only approved polygons and their OSM tags.')).disabled=!approved.length;
+  if(cases.length)item(t('Review decisions'),()=>download('decisions.json',{date:db.date,name:db.name,cases:reviewLog(db,cases)}),t('Your choices and unresolved cases, with both sets of IDs.'));
   item(t('Review GeoJSON'),()=>download('review.geojson',db.draft),t('Every draft with decisions, flags and notes.'));
   item(t('Boundary GeoJSON'),()=>download('boundary.geojson',fc([{type:'Feature',geometry:db.boundary,properties:{name:db.name}}])),t('Use this area with the preparation script.')).disabled=!db.boundary;
   item(t('Save complete session'),()=>{$('dialog').close();save()},t('Download a JSON file with the photo, outlines and review decisions.'));
@@ -638,7 +812,7 @@ function setMap(name){
   map.setBase(name);
   renderImageryLabels();
   if(planning&&db.boundary&&!$('prepare').hidden)planStep(1);
-  if(!planning)layers();
+  if(!planning){layers();renderDifference()}
   map.draw();
 }
 function displayImagery(info){
@@ -1016,6 +1190,8 @@ function configure(run){
 }
 function receive(result){
   if(result.blocked)throw Error(t('No draft was produced. Your boundary is still open.')+' '+result.reason);
+  // Mapping runs cannot supply human decisions.
+  delete result.differenceReview;
   const draft=normalize(result,'Agent draft');
   draft.boundary=db.boundary;
   delete draft.study;
@@ -1065,6 +1241,7 @@ async function flights(){
 button('fold',()=>collapse(!$('scroll').hidden));
 function backToArea(){
   if(!flush())return;
+  if(caseIndex>=0){closeDifference();map.fit(null,true,true);return}
   map.mode=overviewMode;
   pick(null);
   collapse(compact.matches);
@@ -1103,19 +1280,19 @@ function renderFullscreenLabel(){
   $('fullscreen').setAttribute('aria-label',text);
 }
 document.addEventListener('fullscreenchange',renderFullscreenLabel);
-compact.addEventListener('change',()=>collapse(compact.matches&&!current));
+compact.addEventListener('change',()=>collapse(compact.matches&&!current&&caseIndex<0));
 button('open',openMenu);
 button('save',save);button('export',exportMenu);button('close',()=>$('dialog').close());
 button('flights',()=>{$('layerPanel').hidePopover();flights()});
 button('addRef',()=>{$('layerPanel').hidePopover();file('ref')});
-button('plus',()=>map.zoom(1.4));button('minus',()=>map.zoom(1/1.4));button('fit',()=>map.fit(null,true));
+button('plus',()=>map.zoom(1.4));button('minus',()=>map.zoom(1/1.4));button('fit',()=>map.fit(map.difference?.geometry??null,true));
 button('next',()=>next());button('prev',()=>next(-1));button('addTag',()=>tagRow());
 button('accept',()=>decide('accepted'));button('reject',()=>decide('rejected'));
 button('undo',undoLast);button('finish',finish);button('cancel',()=>tool('select'));
 for(const k of ['trace','select','area'])button(k,()=>tool(k));
 for(const b of $('mode').children)b.onclick=()=>{
   if(map.tool!=='select')return message(t('Finish or cancel the current drawing first.'));
-  if(map.autoSource)setMap('local');
+  if(map.autoSource&&caseIndex<0)setMap('local');
   map.mode=b.dataset.view;map.draw();
 };
 $('layer').onchange=e=>selectLayer(+e.target.value);
@@ -1239,8 +1416,8 @@ button('sources',()=>{
   }
   if(db.study==='los-hornos')el('p',t('Shadow values measure brightness differences. Adjusted contrast accounts for the opposite side. NDVI uses 10 m pixels.'));
   if(db.study==='rosario')el('p',t('The review log includes removed outlines. Suggested edges stay pending until you apply a change and approve the outline.'));
-  if(db.reviewGroups||db.decisions)item(t('Download review log'),()=>download('review-log.json',{date:db.date,evidence:e,groups:db.reviewGroups,decisions:db.decisions}));
-  for(const layer of db.references.filter(r=>['structures','planes','edge-proposals'].includes(r.kind))){
+  if(db.reviewGroups||db.decisions||e.outlineGroups||e.shiftWarnings?.length)item(t('Download review log'),()=>download('review-log.json',{date:db.date,evidence:e,groups:db.reviewGroups,decisions:db.decisions}));
+  for(const layer of db.references.filter(r=>['structures','planes','edge-proposals','wall-proposals'].includes(r.kind))){
     item(t('Download {layer}',{layer:comparison(layer).name}),()=>download(layer.kind+'.geojson',layer));
   }
 });
@@ -1255,6 +1432,7 @@ button('help',()=>{
   if(db.study)el('p',[displaySource(db.source),db.date].join(' · '));
   if(db.description)el('p',displayDescription(db));
   el('h3',t('Review and edit'));
+  if(cases.length)el('p',t('Review differences compares one group at a time. Choose either trace or leave it open. Undo reverses a choice. Save work keeps both alternatives and your edits.'));
   el('p',t('Dashed outlines need attention. Return to queue keeps a roof pending. To reopen an approved or rejected roof, select it and choose Mark pending.'));
   el('p',t('Use Next, Previous or the arrow keys to move through the filter. Reviewed counts approved and rejected roofs. Layers lets you hide footprints without switching imagery.'));
   el('p',t('Choose New area to draw or import a boundary. Run the agent from the local Tandem app, or exchange a task ZIP and draft with a chat agent.'));
@@ -1269,7 +1447,7 @@ window.addEventListener('keydown',e=>{
   if($('outputDialog').open||!$('live').hidden||tour.matches(':popover-open')||$('dialog').open||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
   if(e.key==='Escape'){
     if($('layerPanel').matches(':popover-open'))return;
-    if(current)$('overview').click();
+    if(current||caseIndex>=0)$('overview').click();
     else tool('select');
   }
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoLast()}
