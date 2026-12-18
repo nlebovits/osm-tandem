@@ -32,7 +32,7 @@ El borrador se abre en la misma pestaña. Seleccioná un techo, ajustá los vér
 
 1. Buscar imágenes recientes e históricas en [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) y Esri Wayback. Alinearlas con puntos de referencia que no hayan cambiado.
 2. Trazar techos sin ver los contornos existentes. Cuando haya dudas, consultar las sombras, las imágenes anteriores y el índice de vegetación de Sentinel-2 (NDVI), según la información disponible.
-3. Revisar las uniones entre teselas para detectar huecos, duplicados y superposiciones. Marcar los contornos dudosos para que los revises.
+3. Revisar desplazamientos entre imágenes, huecos, duplicados y medianeras. Cuando dos trazados cubren la misma superficie pero la dividen de manera distinta, Tandem te muestra esos casos primero entre los marcados.
 
 ## Cómo lo desarrollamos
 
@@ -76,7 +76,7 @@ Usá `TANDEM_LANGUAGE=es` para ver los mensajes de la terminal en español. En e
 
 ## Fuentes y contribuciones
 
-El código, la documentación y la guía de Tandem tienen licencia [Apache 2.0](LICENSE). La [fuente Inter](ui/fonts/OFL.txt), las imágenes y los datos de ejemplo conservan sus propias licencias.
+El código, la documentación y la guía de Tandem tienen licencia [Apache 2.0](LICENSE). La [fuente Inter](ui/fonts/OFL.txt), las imágenes y los datos de ejemplo conservan sus propias licencias. Adaptamos controles de la [importación de edificios de CABA](https://github.com/nicolaslazo/osm-bsas-building-import) de Nicolás Lazo ([licencia MIT](NOTICE)).
 
 Los ejemplos usan fotos aéreas del IGN de Argentina, imágenes de [OpenAerialMap](https://openaerialmap.org/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) o [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), Esri World Imagery y Wayback, límites del ReNaBaP y datos modificados de Copernicus Sentinel. La copia de Rosario es © [colaboradores de OpenStreetMap](https://www.openstreetmap.org/copyright), bajo la ODbL.
 

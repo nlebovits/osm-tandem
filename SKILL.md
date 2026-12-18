@@ -94,6 +94,7 @@ uv run --locked python scripts/tandem.py prepare boundary.geojson target.tif wor
 
 With `--history`, preparation matches stable features with SIFT or image gradients and checks the shift against local patches. It uses local corrections only when they improve independent checks. The default works with OpenCV. On systems with GDAL development files, you can also supply AROSICS tie points by inserting `--with "gdal==$(gdal-config --version)" --with "arosics==1.14.0"` before `python` in the prepare command.
 
+- Read `shiftWarnings` in `job.json`. For each date, Tandem flags isolated shifts over 1.5 m when at least three neighbors agree. Check roads and corners on both sides of the seam. Until verified, treat that date as context and ignore `persistent.png` on the flagged tile. Tandem withholds historical edge suggestions there. Too few reliable neighbors means no cross-check.
 - Inspect each tile’s `registration.json`, `history/` and accepted `aligned/` views. Check roads and ground features across the tile. The target stays fixed. Reject any correction that confuses roof lean or construction with ground displacement. If needed, rerun in a fresh directory with `--registration translation` for one shift per tile, `patches` to skip AROSICS or `off` for supplied offsets only.
 - Leave weak matches available as context. Only distinct, aligned captures can support an edge. Where the target and at least two other captures share a straight edge, `persistent.png` highlights it in gold. Check those lines against the originals during review. A recurring line could also be a fence, ridge or shadow. A new roof may have no historical support.
 
@@ -125,13 +126,19 @@ For a detailed review of independently drawn years, use `uv run --locked python 
 
 ```sh
 uv run --locked python scripts/tandem.py assemble work/block-a --name first
-uv run --locked python scripts/tandem.py assemble work/block-a --name reviewed
+uv run --locked python scripts/tandem.py assemble work/block-a --name reviewed --compare work/block-a/first.geojson
 uv run --locked python scripts/disagreement.py work/block-a/reviewed.geojson work/block-a/checks.csv
 ```
 
 - Require every tile. Inspect missing pixels, edges and adjacent tiles. The assembler assigns by full-polygon centroid and flags internal overlaps above 0.01 m². This ownership rule cannot resolve two slightly different centroids across a seam. Review those manually. Keep holes and complex existing objects in the reference layer.
 - When there is enough support, assembly adds **Suggested edges** to the reviewed session and writes `reviewed.edges.csv` and `reviewed.edges.geojson`. Inspect the proposed moves in **Overlay**. Each side can move at most 45 cm. Keep the draft geometry intact and let the mapper choose. The first pass never receives proposals.
-- When there are two independent reviewed maps, pass the other GeoJSON to `disagreement.py` with `--second` and a fresh CSV path. Examine the largest area differences and any one-to-many matches. With one run, the CSV prioritizes concentrations of edges. Always scan apparently empty areas and sample agreements. Both mappers may miss the same roof.
+- **Subdivisions.** The command compares the draft with the first pass to audit changes. If there is an independent second pass of the same area, use its GeoJSON for `--compare` once both are frozen. Omit the option if no other pass exists. To get the ranked list separately, add `--second other.geojson` to the `disagreement.py` command with a fresh output path. It writes `checks.groups.json` alongside the grid. The session keeps the groups in `evidence.outlineGroups`. A is the draft and B is the other pass.
+- Review different subdivisions of nearly identical roof areas first (combined intersection over union of at least 80%). Recheck earlier views for independent eaves, open gaps and wall shadows. Keep ambiguous cases flagged. Inspect unmatched outlines on both sides, apparently empty areas and a sample of agreements. A revision of the first pass is never an independent vote.
+- **Shared walls.** Inspect neighbors together across tile seams. If **Suggested walls** appears, use **Overlay** and check both sides before applying a change. Proposals preserve the outer coverage and every roof. Leave alleys and courtyards open. The script never merges or splits buildings automatically.
 - Produce `work/block-a/reviewed.tandem.json` and `work/block-a/reviewed.geojson`. Record coverage gaps in `description`. For browser jobs, the server opens the draft automatically and deletes the temporary workspace. Remind the mapper to save or export their work. For separate tasks, deliver both files and explain how to use **Open draft** with the session file.
 - Add a current local OSM building GeoJSON as a reference. Check duplicates, shifted blocks, shared walls, roads and existing tags. Preserve existing object identity and history in the actual OSM editor. Treat overlap as a review signal.
 - Report source dates, coverage gaps, draft count, uncertain count, review notes and filenames. In the session, record only dates actually consulted in `evidence.history` and `evidence.ndviDate`. Use an empty list and null when unavailable. Return the draft to the mapper for corrections. Do not approve on the mapper's behalf, automate uploads or use a reviewed count as proof of accuracy.
+
+## Where these checks came from
+
+Adapted from [Nicolás Lazo’s CABA building import](https://github.com/nicolaslazo/osm-bsas-building-import/tree/9f22e1fa9c51a8dfdd71f4e7618c475e9c873bb8). See `bin/measure-offset.py` and migrations 087–102 for displacement and shared walls, and 120 and 130 for group matching ([MIT notice](NOTICE)). Tandem sets its own review priorities.

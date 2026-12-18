@@ -167,6 +167,11 @@ function renderProjectLabels(entry=displayedEntry){
 // Keep the study ID in saved sessions. Imported layers keep their own names.
 function comparison(r,i){
   if(r.kind==='edge-proposals')return {name:t('Suggested edges'),tab:t('Suggested'),origin:t('Small adjustments supported by the target and at least two older images.')};
+  if(r.kind==='wall-proposals')return {name:t('Suggested walls'),tab:t('Walls'),origin:t('Shared wall corrections for review. The original outlines are unchanged.')};
+  if(r.kind==='comparison-pass'){
+    const label=t(r.name==='First pass'?'First pass':'Other pass');
+    return {name:label,tab:label,origin:t('Compare how each pass divides the same roof area.')};
+  }
   if(r.kind==='structures')return {name:t('Structure candidates'),tab:t('Structures'),origin:t('Later review · structural candidates, including multipart outlines.')};
   if(r.kind==='planes')return {name:t('Roof planes'),tab:t('Planes'),origin:t('One structure can have several roof planes.')};
   const name=String(r.name||t('Layer {number}',{number:i+1}));
@@ -228,7 +233,7 @@ function sources(active){
   $('draftSource').textContent=db.study?t('AI trace · Esri satellite {year}',{year:date}):displaySource(db.source)||t('Editable draft');
   const evidence=db.evidence;
   $('description').textContent=description;
-  $('sources').hidden=!evidence||(!db.study&&!Array.isArray(evidence.activity));
+  $('sources').hidden=!evidence||(!db.study&&!Array.isArray(evidence.activity)&&!evidence.outlineGroups&&!evidence.shiftWarnings?.length&&!db.references.some(r=>r.kind==='wall-proposals'));
   if(db.study&&evidence?.weak?.length){
     $('description').textContent+=' '+t('Weak alignment on {dates}.',{dates:evidence.weak.join(', ')});
   }
@@ -243,9 +248,10 @@ function sources(active){
 }
 function selectLayer(i){
   map.layer=i;
-  if(db.references[i]?.kind==='edge-proposals')map.mode='overlay';
+  if(['edge-proposals','wall-proposals','comparison-pass'].includes(db.references[i]?.kind))map.mode='overlay';
   if(map.mode==='draft')map.mode='swipe';
   layers();
+  if(current)renderReviewLabels();
 }
 function layers(){
   const refs=db.references, active=refs[map.layer];
@@ -385,7 +391,11 @@ function matches(f){
   return filter==='all'||(filter==='flagged'?p.uncertain:p.status===filter);
 }
 function next(direction=1,auto=false) {
-  const all=db.draft.features;
+  // Rank flagged cases without reordering the draft or the regular queue.
+  const draft=db.draft.features;
+  const all=$('filter').value==='flagged'
+    ?[...draft].sort((a,b)=>(a.properties.reviewPriority??3)-(b.properties.reviewPriority??3))
+    :draft;
   const start=current||resumeAfter;
   const i=start?all.indexOf(start):(direction>0?-1:0);
   for(let n=1;n<=all.length;n++){
@@ -404,7 +414,8 @@ function pick(f,focus=false){
   if(focus||current)$('scroll').scrollTop=0;
   if(current)collapse(false);
   else if(compact.matches)collapse(true);
-  if(current?.properties.edgeMoves?.length&&db.references[map.layer]?.kind==='edge-proposals'){map.mode='overlay';layers()}
+  const kind=db.references[map.layer]?.kind;
+  if(current&&(kind==='wall-proposals'||kind==='comparison-pass'||kind==='edge-proposals'&&current.properties.edgeMoves?.length)){map.mode='overlay';layers()}
   else if(current&&map.mode!=='draft'&&map.mode!=='overlay'){map.mode='draft';layers()}
   if(current&&focus)map.fit(current.geometry,true);
   else if(current)map.reveal(current.geometry);
@@ -449,8 +460,12 @@ function showStatus(status){
 }
 // A proposal applies only to the exact outline the agent reviewed.
 function edgeChange(){
-  if(!current?.properties.edgeMoves?.length)return null;
-  const alt=db.references.find(r=>r.kind==='edge-proposals')?.features.find(f=>f.id===current.id);
+  if(!current)return null;
+  const active=db.references[map.layer];
+  const layer=active?.kind==='wall-proposals'?active
+    :current.properties.edgeMoves?.length?db.references.find(r=>r.kind==='edge-proposals'):null;
+  if(!layer)return null;
+  const alt=layer.features.find(f=>f.id===current.id);
   if(!alt?.properties?.original||alt.geometry.type!=='Polygon'||alt.geometry.coordinates.length!==1)return null;
   const ring=JSON.stringify(current.geometry.coordinates);
   if(ring===JSON.stringify(alt.properties.original.coordinates))return {shape:alt.geometry,restore:false};
@@ -520,7 +535,7 @@ function renderReviewLabels(){
   $('measurements').textContent=facts.join('\n');
   const move=edgeChange();
   $('applyEdges').hidden=!move;
-  if(move)$('applyEdges').textContent=move.restore?t('Restore original edges'):t('Use suggested edges');
+  if(move)$('applyEdges').textContent=move.restore?t('Restore original edges'):db.references[map.layer]?.kind==='wall-proposals'?t('Use suggested wall'):t('Use suggested edges');
   showStatus(p.status);
 }
 function decide(status) {
@@ -1239,8 +1254,8 @@ button('sources',()=>{
   }
   if(db.study==='los-hornos')el('p',t('Shadow values measure brightness differences. Adjusted contrast accounts for the opposite side. NDVI uses 10 m pixels.'));
   if(db.study==='rosario')el('p',t('The review log includes removed outlines. Suggested edges stay pending until you apply a change and approve the outline.'));
-  if(db.reviewGroups||db.decisions)item(t('Download review log'),()=>download('review-log.json',{date:db.date,evidence:e,groups:db.reviewGroups,decisions:db.decisions}));
-  for(const layer of db.references.filter(r=>['structures','planes','edge-proposals'].includes(r.kind))){
+  if(db.reviewGroups||db.decisions||e.outlineGroups||e.shiftWarnings?.length)item(t('Download review log'),()=>download('review-log.json',{date:db.date,evidence:e,groups:db.reviewGroups,decisions:db.decisions}));
+  for(const layer of db.references.filter(r=>['structures','planes','edge-proposals','wall-proposals'].includes(r.kind))){
     item(t('Download {layer}',{layer:comparison(layer).name}),()=>download(layer.kind+'.geojson',layer));
   }
 });

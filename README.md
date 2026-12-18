@@ -32,7 +32,7 @@ The draft opens in the same tab. Select a roof, adjust its corners and tags, the
 
 1. Find recent and historical imagery through [Portolan](https://registry.portolan-sdi.org/), [STAC Index](https://stacindex.org/catalogs) and Esri Wayback. Align the images using landmarks that haven’t moved.
 2. Trace roofs without seeing existing footprints. Use shadows, earlier images and Sentinel-2 vegetation data (NDVI) where available to check ambiguous edges.
-3. Check for gaps, duplicates and overlaps across tiles. Flag uncertain outlines for you to review.
+3. Check image shifts, gaps, duplicates and shared walls across tiles. When two passes cover the same roof area but divide it differently, Tandem puts those cases first in the flagged queue.
 
 ## How we developed it
 
@@ -76,7 +76,7 @@ Set `TANDEM_LANGUAGE=es` for Spanish terminal messages. The browser has its own 
 
 ## Sources and contributions
 
-Tandem’s code, documentation and skill are licensed under [Apache 2.0](LICENSE). The [Inter font](ui/fonts/OFL.txt), imagery and example data retain their own licenses.
+Tandem’s code, documentation and skill are licensed under [Apache 2.0](LICENSE). The [Inter font](ui/fonts/OFL.txt), imagery and example data retain their own licenses. We adapted review checks from [Nicolás Lazo’s CABA building import](https://github.com/nicolaslazo/osm-bsas-building-import) ([MIT notice](NOTICE)).
 
 The examples use IGN Argentina aerial photography, [OpenAerialMap](https://openaerialmap.org/) imagery ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), Esri World Imagery and Wayback, ReNaBaP boundaries and modified Copernicus Sentinel data. The Rosario snapshot is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL.
 

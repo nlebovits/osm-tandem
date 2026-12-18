@@ -240,8 +240,12 @@ def suggestions(job, meta, features, geoms, region, back):
     tree = STRtree(geoms)
     moved = {}
     rows = []
+    suspect = {w["tile"] for w in meta.get("shiftWarnings", ())}
     for tile in meta["tiles"]:
         key = tile["id"]
+        # A persistent edge mask can include a questionable supporting date.
+        if key in suspect:
+            continue
         if (
             not tile.get("registration", {}).get("persistent_pixels")
             or key not in by_tile

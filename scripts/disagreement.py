@@ -9,6 +9,59 @@ from pathlib import Path
 from language import tr
 from shapely import LineString, Polygon, STRtree, box, union_all
 from shapely.geometry import shape
+from subdivisions import compare_groups
+
+
+def roofs(source):
+    """Read intact WGS84 features. A multipart building is a single vote."""
+    if source.get("type") != "FeatureCollection":
+        raise ValueError(
+            tr(
+                "Provide a roof GeoJSON FeatureCollection",
+                "Indicá una FeatureCollection de techos en GeoJSON",
+            )
+        )
+    seen = set()
+    for i, feature in enumerate(source["features"]):
+        props = feature.get("properties") or {}
+        key = str(
+            feature.get(
+                "id", props.get("@id", props.get("id", props.get("trace_id", i + 1)))
+            )
+        ).strip()
+        p = shape(feature["geometry"])
+        if (
+            not key
+            or key in seen
+            or p.geom_type not in ("Polygon", "MultiPolygon")
+            or p.is_empty
+            or not p.is_valid
+        ):
+            raise ValueError(
+                tr(
+                    f"Invalid polygon or repeated ID {key!r}",
+                    f"Polígono inválido o ID repetido {key!r}",
+                )
+            )
+        w, s, e, n = p.bounds
+        if not (-180 <= w <= e <= 180 and -90 <= s <= n <= 90):
+            raise ValueError(
+                tr(
+                    "Expected longitude, latitude in WGS84",
+                    "Se esperaban longitud y latitud en WGS84",
+                )
+            )
+        seen.add(key)
+        yield key, p
+
+
+def group_report(a, b):
+    """Return a review queue with source IDs instead of positional indices."""
+    groups = compare_groups([p for _, p in a], [p for _, p in b])
+    for row in groups:
+        row["a"] = [a[i][0] for i in row["a"]]
+        row["b"] = [b[i][0] for i in row["b"]]
+    return groups
 
 
 def from_geojson(sources, cell):
@@ -16,35 +69,10 @@ def from_geojson(sources, cell):
     from pyproj import CRS, Transformer
     from shapely import total_bounds, transform
 
-    raw = {}
-    for key, source in zip(["a", "b"], sources, strict=False):
-        raw[key] = []
-        if source.get("type") != "FeatureCollection":
-            raise ValueError(
-                tr(
-                    "Provide a roof GeoJSON FeatureCollection",
-                    "Indicá una FeatureCollection de techos en GeoJSON",
-                )
-            )
-        for i, feature in enumerate(source["features"]):
-            props = feature.get("properties") or {}
-            name = feature.get(
-                "id", props.get("@id", props.get("id", props.get("trace_id", i + 1)))
-            )
-            p = shape(feature["geometry"])
-            if (
-                p.geom_type not in ("Polygon", "MultiPolygon")
-                or p.is_empty
-                or not p.is_valid
-            ):
-                raise ValueError(
-                    tr(f"Check polygon {name}", f"Revisá el polígono {name}")
-                )
-            parts = list(p.geoms) if p.geom_type == "MultiPolygon" else [p]
-            for j, part in enumerate(parts):
-                raw[key].append(
-                    (str(name) if len(parts) == 1 else f"{name}/{j + 1}", part)
-                )
+    raw = {
+        key: list(roofs(source))
+        for key, source in zip(["a", "b"], sources, strict=False)
+    }
     all_polys = [p for records in raw.values() for _, p in records]
     if not all_polys or not math.isfinite(cell) or cell <= 0:
         raise ValueError(
@@ -54,13 +82,6 @@ def from_geojson(sources, cell):
             )
         )
     west, south, east, north = total_bounds(all_polys)
-    if not (-180 <= west <= east <= 180 and -90 <= south <= north <= 90):
-        raise ValueError(
-            tr(
-                "Expected longitude, latitude in WGS84",
-                "Se esperaban longitud y latitud en WGS84",
-            )
-        )
     local = CRS.from_proj4(
         f"+proj=aeqd +lat_0={(south + north) / 2} +lon_0={(west + east) / 2} +datum=WGS84 +units=m"
     )
@@ -68,18 +89,25 @@ def from_geojson(sources, cell):
     unproject = Transformer.from_crs(local, 4326, always_xy=True).transform
     data = {"cell": cell}
     bounds = []
+    projected = {}
     for k, records in raw.items():
         data[k] = []
+        projected[k] = []
         for uid, geom in records:
-            p = transform(geom, project, interleaved=False)
-            bounds.append(p.bounds)
-            data[k].append(
-                {
-                    "id": uid,
-                    "xy": list(p.exterior.coords),
-                    "holes": [list(h.coords) for h in p.interiors],
-                }
-            )
+            whole = transform(geom, project, interleaved=False)
+            projected[k].append((uid, whole))
+            parts = list(whole.geoms) if whole.geom_type == "MultiPolygon" else [whole]
+            for j, p in enumerate(parts):
+                bounds.append(p.bounds)
+                data[k].append(
+                    {
+                        "id": uid if len(parts) == 1 else f"{uid}/{j + 1}",
+                        "xy": list(p.exterior.coords),
+                        "holes": [list(h.coords) for h in p.interiors],
+                    }
+                )
+    if "b" in projected:
+        data["groups"] = group_report(projected["a"], projected["b"])
     data["bounds"] = [
         (math.floor(min(v) / cell) if i < 2 else math.ceil(max(v) / cell)) * cell
         for i, v in enumerate(zip(*bounds, strict=True))
@@ -235,8 +263,8 @@ def main():
         "--second",
         type=Path,
         help=tr(
-            "Independent GeoJSON with matching coverage",
-            "GeoJSON independiente con la misma cobertura",
+            "Same-area GeoJSON. Also writes a ranked .groups.json next to the CSV",
+            "GeoJSON de la misma zona. También genera un archivo .groups.json junto al CSV",
         ),
     )
     parser.add_argument(
@@ -269,11 +297,20 @@ def main():
             row["editor"] = (
                 f"https://www.openstreetmap.org/edit?editor=id#map=20/{lat:.7f}/{lon:.7f}"
             )
+    report = args.csv.with_suffix(".groups.json")
+    if args.second and (report.exists() or report == args.csv):
+        raise FileExistsError(report)
     with args.csv.open("x", encoding="utf-8", newline="") as out:
         writer = csv.DictWriter(out, fieldnames=["rank", *rows[0]])
         writer.writeheader()
         for i, row in enumerate(rows, 1):
             writer.writerow(dict(rank=i, **row))
+    if args.second:
+        with report.open("x", encoding="utf-8") as stream:
+            json.dump(
+                data["groups"], stream, ensure_ascii=False, allow_nan=False, indent=2
+            )
+            stream.write("\n")
 
 
 if __name__ == "__main__":
